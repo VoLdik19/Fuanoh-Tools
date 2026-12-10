@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Náhledy z Blenderu (--render) – dají se kdykoli vygenerovat znovu
+blender/previews/
+
+# Záložní soubory z Blenderu
+*.blend1
+*.blend2
+
+# Editory
+.idea/
+.vscode/
+
+# Systémové soubory Windows a macOS
+Thumbs.db
+Desktop.ini
+.DS_Store
