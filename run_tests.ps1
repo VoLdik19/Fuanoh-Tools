@@ -12,7 +12,7 @@ param(
 )
 
 if (-not (Test-Path $Build)) { Write-Host "Build nenalezen: $Build (zadej -Build)" -ForegroundColor Red; exit 1 }
-$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "temple", "look", "perf", "mp", "mp_temple", "pvp") } else { @("balance", "feature", "quest_cs") }
+$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade") } else { @("balance", "feature", "quest_cs") }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $results = @()
 
@@ -54,7 +54,7 @@ foreach ($t in $tests) {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-lang", "cs") $log) 240
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL|NOT OK" -Quiet)
-            $lines = $txt | Select-String -Pattern "OK|FAIL" | Select-Object -First 8 | ForEach-Object { $_.Line }
+            $lines = $txt | Select-String -Pattern "OK|FAIL" | Select-Object -First 12 | ForEach-Object { $_.Line }
         }
         { $_ -in "quest_cs", "quest_en" } {
             $lang = $t.Substring(6)
@@ -119,6 +119,17 @@ foreach ($t in $tests) {
             $cl = Get-Content "$dir\pvp_client_log.txt" -ErrorAction SilentlyContinue
             $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -Quiet)
             $lines = @($hl | Select-Object -Last 3) + @($cl | Select-Object -Last 3)
+        }
+        "trade" {
+            $logC = Join-Path $Out "trade_client.log"; $logs += $logC
+            $h = Start-Game @("-tradetest", "host", "`"$dir`"") $log 800 450
+            Start-Sleep -Seconds 8
+            $c = Start-Game @("-tradetest", "client", "`"$dir`"") $logC 800 450
+            $timedOut = Wait-Game @($h, $c) 200
+            $hl = Get-Content "$dir\trade_host_log.txt" -ErrorAction SilentlyContinue
+            $cl = Get-Content "$dir\trade_client_log.txt" -ErrorAction SilentlyContinue
+            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -Quiet)
+            $lines = @($hl) + @($cl)
         }
         default { Write-Host "Neznámý test: $t" -ForegroundColor Yellow; continue }
     }
