@@ -1,0 +1,39 @@
+# Relay + Caddy (HTTPS s automatickým certifikátem Let's Encrypt).
+# 1) Zkopíruj .env.example na .env a nastav RELAY_DOMAIN (DNS A záznam na IP serveru, otevřené porty 80 a 443).
+# 2) docker compose up -d --build
+# Ve hře pak pole Relay = wss://<RELAY_DOMAIN>
+services:
+  relay:
+    build: .
+    image: fuanoh-relay
+    restart: unless-stopped
+    environment:
+      FUANOH_MAX_ROOMS: ${FUANOH_MAX_ROOMS:-200}
+      FUANOH_MAX_CLIENTS: ${FUANOH_MAX_CLIENTS:-16}
+    expose:
+      - "8765"            # jen pro Caddy uvnitř sítě compose, ven se nepublikuje
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - relay
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?Nastav RELAY_DOMAIN v souboru .env}
+    volumes:
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

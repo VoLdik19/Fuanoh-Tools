@@ -1,0 +1,9 @@
+# Caddy v Dockeru (docker-compose.yml). Doménu bere z proměnné RELAY_DOMAIN v souboru .env.
+{$RELAY_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy relay:8765
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

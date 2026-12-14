@@ -1,0 +1,10 @@
+# Jen pro zkoušku na vlastním PC bez domény a HTTPS:  docker compose -f docker-compose.local.yml up --build
+# Ve hře pak pole Relay = ws://127.0.0.1:8765
+services:
+  relay:
+    build: .
+    image: fuanoh-relay
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      FORWARDED_ALLOW_IPS: "127.0.0.1"

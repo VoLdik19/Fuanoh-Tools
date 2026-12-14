@@ -4,6 +4,7 @@ Hostitel i hráči se připojují VEN na tento server přes WebSocket, takže ho
 ani přesměrovaný port. Relay data jen přeposílá, nic z nich nečte a nic neukládá.
 
 Protokol (textové rámce, jeden rámec = jeden řádek protokolu hry):
+  (#leave ID kick = relay hráče vyhodil za zahlcení nebo velkou zprávu)
   Hostitel:  /host?v=<verze sítě>                      → relay pošle "#room KÓD TOKEN"
              /host?v=..&code=KÓD&token=TOKEN             → obnovení místnosti po výpadku (do HOST_GRACE s), pak "#sync 1,3,…"
              relay → hostitel: "#join ID", "#leave ID", "ID|řádek"
@@ -252,13 +253,16 @@ async def join_endpoint(ws: WebSocket, code: str, v: int = 0):
     me.send("#ok")
     room.host.send(f"#join {cid}")
     rate = Rate(CLIENT_MSG_PER_S)
+    kicked = False
     try:
         while True:
             msg = await ws.receive_text()
             if len(msg) > MAX_FRAME:
+                kicked = True
                 await me.close(4413, "moc velka zprava")
                 break
             if not rate.ok():
+                kicked = True
                 await me.close(4508, "zahlceni")
                 break
             if room.host is not None:
@@ -269,8 +273,8 @@ async def join_endpoint(ws: WebSocket, code: str, v: int = 0):
         await me.close()
         if room.clients.get(cid) is me:
             del room.clients[cid]
-            if room.host is not None:
-                room.host.send(f"#leave {cid}")
+            if room.host is not None:   # "kick" = vyhodil ho relay (zahlcení) → hostitel nečeká na jeho návrat
+                room.host.send(f"#leave {cid}" + (" kick" if kicked else ""))
 
 
 if __name__ == "__main__":

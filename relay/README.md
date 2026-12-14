@@ -19,6 +19,18 @@ takže spojení je šifrované a projde i školní sítí.
 4. Kontrola: `https://relay.mojedomena.cz/health` vrátí `{"ok":true,...}`.
 5. Ve hře: hlavní menu → **Přes internet** → pole *Relay server* = `wss://relay.mojedomena.cz`.
 
+## Nasazení přes Docker (nejjednodušší)
+Na serveru stačí Docker s Compose, Python ani Caddy se instalovat nemusí:
+```bash
+cp .env.example .env          # nastav RELAY_DOMAIN=relay.mojedomena.cz
+docker compose up -d --build  # relay + Caddy s HTTPS (porty 80 a 443)
+docker compose logs -f        # kontrola
+```
+- Kontejner relay běží bez práv roota, s jen pro čtení souborovým systémem a ven není jeho port vidět. Dostane se k němu jen Caddy.
+- Certifikát si Caddy uloží do svazku `caddy_data`, takže přežije restart.
+- Aktualizace: `git pull && docker compose up -d --build`.
+- Zkouška na vlastním PC bez domény: `docker compose -f docker-compose.local.yml up --build`, ve hře Relay = `ws://127.0.0.1:8765`.
+
 ## Lokální test
 `python relay.py` → `ws://127.0.0.1:8765` (bez šifrování, jen pro testy na jednom PC).
 
