@@ -87,6 +87,13 @@ foreach ($t in $tests) {
             $ok = $txt -and ($txt | Select-String -Pattern "MEAN" -Quiet)
             $lines = $txt | Select-String -Pattern "Startup|MEAN|UI ms|QUALITY" | ForEach-Object { $_.Line }
         }
+        "perf_noopt" {
+            # v0.15.0: stejný perf test s vypnutými novými optimalizacemi (srovnání ve stejném buildu)
+            $timedOut = Wait-Game @(Start-Game @("-perftest", "`"$dir`"", "-lang", "cs", "-noopt") $log) 240
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "MEAN" -Quiet)
+            $lines = $txt | Select-String -Pattern "Startup|MEAN|UI ms|QUALITY" | ForEach-Object { $_.Line }
+        }
         "mp" {
             $logC = Join-Path $Out "mp_client.log"; $logs += $logC
             $h = Start-Game @("-mptest", "host", "`"$dir`"") $log 800 450
