@@ -20,7 +20,7 @@ from mathutils import Vector as V
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fuanoh_weapons as fw
-from fuanoh_weapons import tube, vt, box, gem, MAT_ORDER, tohex
+from fuanoh_weapons import tube, vt, box, gem, slab, MAT_ORDER, tohex
 
 OUT_PROPS = os.path.join(fw.RES, "Models", "Props")
 OUT_ITEMS = os.path.join(fw.RES, "Models", "Items")
@@ -287,132 +287,336 @@ def wall_torch(bm):
 
 
 # ================================================================== PŘEDMĚTY NA ZEMI
+# v0.13.1: sjednocená kvalita – každý drobný předmět má zkosené hrany, 2–3 odstíny a několik detailů
+# (zhruba 250–700 trojúhelníků jako výbava), aby nic nevypadalo novější nebo hrubší než zbroj a zbraně.
+def loft(bm, rings, mat, cap0=True, cap1=True):
+    """Spojí prstence se stejným počtem 3D bodů a uzavře konce."""
+    vs = [[bm.verts.new(V(p)) for p in r] for r in rings]
+    n = len(vs[0])
+    fs = []
+    for A, B in zip(vs, vs[1:]):
+        for k in range(n):
+            k1 = (k + 1) % n
+            fs.append(bm.faces.new((A[k], A[k1], B[k1], B[k])))
+    if cap0:
+        fs.append(bm.faces.new(list(reversed(vs[0]))))
+    if cap1:
+        fs.append(bm.faces.new(vs[-1]))
+    return fw.faces_mat(fs, mat)
+
+
+def cbox(bm, c, size, mat, b=0.01):
+    """Kvádr se zkosenými hranami (vytažený podél Y)."""
+    cx, cy, cz = c
+    sx, sy, sz = (s / 2 for s in size)
+    b = min(b, sx * 0.45, sy * 0.45, sz * 0.45)
+
+    def prof(i):
+        hx, hz = sx - i, sz - i
+        return [(hx, -hz + b), (hx, hz - b), (hx - b, hz), (-hx + b, hz), (-hx, hz - b), (-hx, -hz + b), (-hx + b, -hz), (hx - b, -hz)]
+    rings = [[(cx + x, cy + y, cz + z) for x, z in prof(i)] for y, i in ((-sy, b * 0.6), (-sy + b, 0), (sy - b, 0), (sy, b * 0.6))]
+    return loft(bm, rings, mat)
+
+
+def stroke(bm, a, b, w, mat, t=0.006):
+    """Plochý tah (runa, stuha) z bodu a do b, šířka w, tloušťka t – leží v rovině XZ."""
+    return tube(bm, [(a, w, t), (b, w, t)], sides=4, mat=mat, phase=math.pi / 4, up=(0, -1, 0))
+
+
+def ring_y(bm, R, r, c, mat, n=20, sides=5, sz=1.0):
+    """Prstenec ve svislé rovině XZ (kolem osy Y)."""
+    pts = [((c[0] + math.cos(2 * math.pi * i / n) * R, c[1], c[2] + math.sin(2 * math.pi * i / n) * R * sz), r, r) for i in range(n + 1)]
+    return tube(bm, pts, sides=sides, mat=mat, cap0=False, cap1=False, up=(0, 1, 0))
+
+
+def dk(h, k):
+    """Tmavší / světlejší odstín hex barvy."""
+    return tohex(fw.mul(fw.hexcol(h), k))
+
+
+# ---------------------------------------------------------------- lektvary a elixíry: jedna lahvička, liší se jen velikostí a barvou
+POTION_SCALE = {"s": 0.8, "m": 1.0, "l": 1.2}   # výška 0,31 / 0,39 / 0,47 m; GroundItem je na zemi už nesrovnává
+
+
 def potion(col, size):
     def build(bm):
-        s = {"s": 1.0, "m": 1.12, "l": 1.28}[size]
-        glass, cork = C("D8EAF0"), C("8A5A2C")
-        liq = G(col)
-        if size == "m":   # hranatá lahvička
-            box(bm, (0, 0, 0.1 * s), (0.16 * s, 0.1 * s, 0.2 * s), liq)
-        else:             # baňka
-            tube(bm, [((0, 0, 0), 0.06 * s, 0.06 * s), ((0, 0, 0.04 * s), 0.11 * s, 0.11 * s), ((0, 0, 0.12 * s), 0.12 * s, 0.12 * s),
-                      ((0, 0, 0.2 * s), 0.08 * s, 0.08 * s)], sides=10, mat=liq, up=(1, 0, 0))
-        vt(bm, [(0.2 * s, 0.035 * s), (0.28 * s, 0.032 * s), (0.3 * s, 0.045 * s)], glass, sides=8)
-        vt(bm, [(0.3 * s, 0.03 * s), (0.35 * s, 0.034 * s)], cork, sides=8)
-        if size == "l":
-            for sd in (-1, 1):
-                tube(bm, [((sd * 0.1, 0, 0.17), 0.015, 0.015), ((sd * 0.16, 0, 0.2), 0.02, 0.02), ((sd * 0.15, 0, 0.12), 0.015, 0.015)], sides=5, mat=glass)
+        s = POTION_SCALE[size]
+        glass, rim, cork, cord = C("B4D2DC"), C("8AAEBC"), C("8A5A2C"), C("4A2E1A")
+        # tekutina je sytá barva (Col), září jen hladina – celá zářící baňka se v bloomu slévala do pastelu
+        liq, deep, glow = C(col), C(dk(col, 0.55)), G(col)
+        R = lambda rings: [(z * s, r * s) for z, r in rings]
+        S = 14
+        vt(bm, R([(0.0, 0.07), (0.006, 0.098), (0.02, 0.108)]), rim, sides=S, cap1=False)               # patka
+        vt(bm, R([(0.02, 0.108), (0.03, 0.118)]), deep, sides=S, cap0=False, cap1=False)                   # usazenina
+        vt(bm, R([(0.03, 0.118), (0.065, 0.136), (0.11, 0.14), (0.15, 0.128)]), liq, sides=S, cap0=False, cap1=False)
+        vt(bm, R([(0.15, 0.128), (0.158, 0.123)]), glow, sides=S, cap0=False, cap1=False)                 # zářící hladina
+        vt(bm, R([(0.158, 0.123), (0.195, 0.098), (0.228, 0.06), (0.245, 0.04)]), glass, sides=S, cap0=False, cap1=False)
+        vt(bm, R([(0.245, 0.04), (0.3, 0.036), (0.306, 0.05), (0.322, 0.05), (0.328, 0.04)]), rim, sides=S, cap0=False)
+        vt(bm, R([(0.31, 0.034), (0.36, 0.041), (0.372, 0.038), (0.378, 0.026)]), cork, sides=10)          # zátka
+        vt(bm, R([(0.262, 0.042), (0.28, 0.042)]), cord, sides=S)                                          # šňůrka na hrdle
+        tube(bm, [((0.03 * s, -0.03 * s, 0.27 * s), 0.006 * s, 0.006 * s), ((0.05 * s, -0.07 * s, 0.2 * s), 0.005 * s, 0.005 * s)], sides=4, mat=cord)
+        cbox(bm, (0.052 * s, -0.075 * s, 0.18 * s), (0.04 * s, 0.008 * s, 0.05 * s), C("EEDDB0"), b=0.004 * s)  # visačka
+        # štítek na baňce a odlesk skla
+        cbox(bm, (0, -0.133 * s, 0.09 * s), (0.11 * s, 0.014 * s, 0.065 * s), C("EEDDB0"), b=0.004 * s)
+        cbox(bm, (0, -0.139 * s, 0.09 * s), (0.08 * s, 0.006 * s, 0.012 * s), C(dk(col, 0.5)), b=0.002 * s)
+        stroke(bm, (-0.075 * s, -0.115 * s, 0.07 * s), (-0.06 * s, -0.12 * s, 0.13 * s), 0.008 * s, C("F4FBFF"), t=0.004 * s)
     return build
 
 
 def elixir(col, size):
-    """v0.12: elixír = lektvar se zlatým kroužkem na hrdle a zlatou pečetí (kapka) na baňce."""
-    base = potion(col, size)
-
-    def build(bm):
-        base(bm)
-        s = {"s": 1.0, "m": 1.12, "l": 1.28}[size]
-        gold = C("E0B840")
-        vt(bm, [(0.255 * s, 0.05 * s), (0.275 * s, 0.05 * s)], gold, sides=8)
-        y = -(0.055 if size == "m" else 0.12) * s
-        gem(bm, (0, y, 0.12 * s), 0.035 * s, G("FFE27A"), axis=(0, -1, 0), sides=6)
-    return build
+    """Elixír má od v0.13.1 stejnou lahvičku jako lektvar (zadání: liší se jen velikostí a barvou)."""
+    return potion(col, size)
 
 
+# ---------------------------------------------------------------- materiály z monster
 def claw(bm):
-    bone, base = C("E8DFC8"), C("5A4636")
-    blob(bm, (0, 0, 0.05), 0.1, base, sides=6, squash=0.6)
-    for i in (-1, 0, 1):
-        tube(bm, [((i * 0.06, 0, 0.06), 0.03, 0.025), ((i * 0.075, -0.06, 0.16), 0.022, 0.018), ((i * 0.08, -0.15, 0.2), 0.012, 0.01), ((i * 0.08, -0.22, 0.17), 0, 0)],
-             sides=5, mat=bone, up=(1, 0, 0))
+    fur, fur2, pad = C("5A4636"), C("7A6450"), C("2E2420")
+    bone, root = C("EDE4CC"), C("9A8A70")
+    rnd = random.Random(7)
+    blob(bm, (0, 0.02, 0.05), 0.11, fur, sides=9, squash=0.55, rnd=rnd, jit=0.12)
+    blob(bm, (0, -0.05, 0.035), 0.06, pad, sides=7, squash=0.5)
+    for k in range(5):   # chomáče srsti vzadu
+        a = math.radians(-60 + k * 30)
+        tube(bm, [((math.sin(a) * 0.08, 0.06 + math.cos(a) * 0.04, 0.06), 0.025, 0.02), ((math.sin(a) * 0.13, 0.13 + math.cos(a) * 0.03, 0.05), 0, 0)], sides=4, mat=fur2)
+    for i in (-1.5, -0.5, 0.5, 1.5):
+        x = i * 0.045
+        L = 0.26 - abs(i) * 0.03
+        pts = []
+        for k in range(8):   # drápy trčí dopředu a hákem se stáčejí k zemi
+            t = k / 7
+            a = t * math.radians(150)
+            r = 0.026 * (1 - t) ** 0.8
+            pts.append(((x * (1 + t * 0.4), -0.05 - math.sin(a * 0.7) * L * 0.7, 0.07 + math.sin(a) * L * 0.3 - t * t * 0.05), r, r * 0.8))
+        fs = tube(bm, pts, sides=6, mat=bone, up=(1, 0, 0))
+        for f in fs[:6]:
+            f.material_index = root
+        vt(bm, [(0.055, 0.03), (0.075, 0.028)], fur2, sides=6, x=x, y=-0.04)
 
 
 def tusk(bm):
-    ivory = C("F0E8D0")
+    ivory, ivory2, root = C("F2EAD2"), C("DCCFAE"), C("8A6A4A")
+    wrap, cord = C("6A4426"), C("3A2616")
     pts = []
-    for i in range(7):
-        t = i / 6
-        a = t * math.radians(110)
-        r = 0.055 * (1 - t) + 0.004
-        pts.append(((math.sin(a) * 0.22 - 0.1, 0, 0.04 + (1 - math.cos(a)) * 0.0 + math.sin(a * 0.9) * 0.16), r, r * 0.9))
+    for i in range(11):
+        t = i / 10
+        a = t * math.radians(115)
+        r = 0.058 * (1 - t) ** 0.85 + 0.002
+        pts.append(((-0.16 + math.sin(a) * 0.24, 0, 0.055 + math.sin(a * 0.9) * 0.17 - t * 0.02), r, r * 0.85))
     pts[-1] = (pts[-1][0], 0, 0)
-    tube(bm, pts, sides=7, mat=ivory, up=(0, 1, 0))
-    vt(bm, [(0.0, 0.065), (0.05, 0.06)], C("8A6A4A"), sides=7, x=-0.1)
+    fs = tube(bm, pts, sides=9, mat=ivory, up=(0, 1, 0))
+    for j, f in enumerate(fs):   # podélné pruhy skloviny
+        if (j % 9) in (2, 6):
+            f.material_index = ivory2
+    vt(bm, [(0.0, 0.066), (0.02, 0.07), (0.055, 0.064)], root, sides=9, x=-0.16)                # odlomený kořen
+    for z in (0.075, 0.1):
+        tube(bm, [((-0.16, 0, z - 0.008), 0.066, 0.062), ((-0.16, 0, z + 0.008), 0.066, 0.062)], sides=9, mat=wrap)
+    tube(bm, [((-0.16, -0.065, 0.09), 0.006, 0.006), ((-0.2, -0.09, 0.05), 0.006, 0.006), ((-0.22, -0.07, 0.0), 0.005, 0.005)], sides=4, mat=cord)
+    gem(bm, (-0.16, -0.068, 0.088), 0.014, cord, axis=(0, -1, 0), sides=5)
 
 
 def gall(bm):
-    blob(bm, (0, 0, 0.12), 0.12, C("5E7A2E"), sides=8, squash=0.95)
-    vt(bm, [(0.22, 0.03), (0.27, 0.035)], C("8A5A2C"), sides=6)
-    tube(bm, [((0, 0, 0.27), 0.012, 0.012), ((0.06, 0, 0.31), 0.01, 0.01)], sides=4, mat=C("C8B48A"))
+    sack, sack2, vein = C("5E7A2E"), C("4A6224"), C("7E9A3E")
+    twine, leaf, leaf2 = C("C8B48A"), C("3A5A26"), C("2A4418")
+    rnd = random.Random(11)
+    # list, na kterém žluč leží
+    slab(bm, [(-0.2, 0), (-0.12, 0.08), (0.06, 0.1), (0.2, 0.0), (0.06, -0.1), (-0.12, -0.08)], 0.01, leaf, y=0)
+    fs = blob(bm, (0, 0, 0.11), 0.115, sack, sides=12, squash=0.92, rnd=rnd, jit=0.07)
+    for j, f in enumerate(fs):
+        if j % 5 == 0:
+            f.material_index = sack2
+        elif j % 7 == 0:
+            f.material_index = vein
+    vt(bm, [(0.2, 0.045), (0.225, 0.032), (0.25, 0.03), (0.27, 0.04)], sack2, sides=10)       # stažené hrdlo
+    for z in (0.222, 0.236):
+        vt(bm, [(z - 0.006, 0.036), (z + 0.006, 0.036)], twine, sides=10)
+    for sd in (-1, 1):   # mašle z provázku
+        tube(bm, [((0, -0.035, 0.23), 0.006, 0.006), ((sd * 0.05, -0.05, 0.26), 0.006, 0.006), ((sd * 0.06, -0.04, 0.21), 0.006, 0.006), ((0, -0.035, 0.23), 0.006, 0.006)], sides=4, mat=twine)
+        tube(bm, [((0, -0.036, 0.225), 0.005, 0.005), ((sd * 0.03, -0.06, 0.16), 0.005, 0.005)], sides=4, mat=twine)
 
 
 def ore(bm):
     rnd = random.Random(3)
-    blob(bm, (0, 0, 0.1), 0.15, C("3A363F"), sides=6, squash=0.75, rnd=rnd, jit=0.3)
-    blob(bm, (0.12, 0.05, 0.07), 0.09, C("2E2A33"), sides=5, squash=0.8, rnd=rnd, jit=0.3)
-    for (x, y, z) in ((-0.06, -0.1, 0.16), (0.03, -0.11, 0.08), (0.14, -0.04, 0.12)):
-        gem(bm, (x, y, z), 0.035, G("B48CFF"), axis=(0.3, -1, 0.4), sides=4)
+    rock, rock2 = C("3A363F"), C("2A2630")
+    cry, cry_base = G("B48CFF"), C("5A3A8A")
+    blob(bm, (0, 0, 0.09), 0.15, rock, sides=8, squash=0.7, rnd=rnd, jit=0.28)
+    blob(bm, (0.13, 0.05, 0.06), 0.09, rock2, sides=7, squash=0.75, rnd=rnd, jit=0.3)
+    blob(bm, (-0.12, 0.07, 0.05), 0.07, rock2, sides=6, squash=0.8, rnd=rnd, jit=0.3)
+    for (x, y, z, ax, ay, az, L, r) in ((-0.05, -0.08, 0.12, -0.3, -0.6, 1, 0.14, 0.032), (0.04, -0.09, 0.1, 0.4, -0.7, 0.8, 0.11, 0.026),
+                                        (0.0, -0.02, 0.17, 0.05, -0.2, 1, 0.16, 0.036), (0.13, -0.02, 0.1, 0.8, -0.4, 0.7, 0.09, 0.022),
+                                        (-0.13, 0.02, 0.09, -0.8, -0.3, 0.6, 0.08, 0.02)):
+        d = V((ax, ay, az)).normalized()
+        b0 = V((x, y, z))
+        tube(bm, [(b0 - d * 0.03, r, r), (b0 + d * L * 0.2, r, r)], sides=6, mat=cry_base, up=(1, 0, 0), cap1=False)
+        tube(bm, [(b0 + d * L * 0.2, r, r), (b0 + d * L * 0.75, r * 0.9, r * 0.9), (b0 + d * L, 0, 0)], sides=6, mat=cry, up=(1, 0, 0), cap0=False)
 
 
+# ---------------------------------------------------------------- svitky (Obchodnice)
 def scroll(col):
     def build(bm):
-        paper, rod = C("EEDDB0"), C(col)
-        tube(bm, [((-0.13, 0, 0.06), 0.055, 0.055), ((0.13, 0, 0.06), 0.055, 0.055)], sides=8, mat=paper, up=(0, 0, 1))
+        paper, paper2, rod = C("EEDDB0"), C("CDB98A"), C(col)
+        wood, seal = C("6A4426"), C("A8261E")
+        L, R = 0.13, 0.052
+        tube(bm, [((-L, 0, 0.06), R, R), ((L, 0, 0.06), R, R)], sides=12, mat=paper, up=(0, 0, 1))
         for sd in (-1, 1):
-            tube(bm, [((sd * 0.13, 0, 0.06), 0.07, 0.07), ((sd * 0.15, 0, 0.06), 0.07, 0.07)], sides=8, mat=rod, up=(0, 0, 1))
-            tube(bm, [((sd * 0.15, 0, 0.06), 0.025, 0.025), ((sd * 0.19, 0, 0.06), 0.02, 0.02)], sides=6, mat=rod, up=(0, 0, 1))
-        box(bm, (0, -0.055, 0.06), (0.04, 0.012, 0.115), C("B02A20"))   # pečeť / stuha
+            # spirála role na čele
+            tube(bm, [((sd * (L + 0.001), 0, 0.06), R * 0.7, R * 0.7), ((sd * (L + 0.002), 0, 0.06), R * 0.7, R * 0.7)], sides=12, mat=paper2, up=(0, 0, 1))
+            # soustružená hlavice tyčky
+            tube(bm, [((sd * (L - 0.01), 0, 0.06), 0.014, 0.014), ((sd * (L + 0.012), 0, 0.06), 0.014, 0.014), ((sd * (L + 0.018), 0, 0.06), 0.03, 0.03),
+                      ((sd * (L + 0.03), 0, 0.06), 0.034, 0.034), ((sd * (L + 0.042), 0, 0.06), 0.022, 0.022), ((sd * (L + 0.06), 0, 0.06), 0.012, 0.012),
+                      ((sd * (L + 0.068), 0, 0.06), 0.0, 0.0)], sides=10, mat=rod, up=(0, 0, 1))
+            tube(bm, [((sd * (L + 0.024), 0, 0.06), 0.036, 0.036), ((sd * (L + 0.03), 0, 0.06), 0.036, 0.036)], sides=10, mat=wood, up=(0, 0, 1))
+        # rozvinutý jazyk papíru vpředu
+        rings = []
+        for k in range(5):
+            t = k / 4
+            a = math.radians(-90 - t * 70)
+            y = math.cos(a) * R - t * 0.07
+            z = 0.06 + math.sin(a) * R * (1 - t) - t * 0.0
+            z = max(z, 0.004)
+            rings.append([(-L * 0.92, y, z - 0.003), (L * 0.92, y, z - 0.003), (L * 0.92, y, z + 0.003), (-L * 0.92, y, z + 0.003)])
+        loft(bm, rings, paper)
+        for k in range(3):   # řádky písma
+            yy = -0.035 - k * 0.022
+            cbox(bm, (0, yy - 0.02, 0.009), (0.16 - k * 0.03, 0.006, 0.004), C("6A5A40"), b=0.001)
+        # stuha s pečetí
+        tube(bm, [((-0.02, 0, 0.06), R + 0.004, R + 0.004), ((0.02, 0, 0.06), R + 0.004, R + 0.004)], sides=12, mat=rod, up=(0, 0, 1))
+        tube(bm, [((0, -0.055, 0.06), 0.03, 0.03), ((0, -0.068, 0.06), 0.03, 0.03)], sides=10, mat=seal, up=(0, 0, 1))
+        gem(bm, (0, -0.07, 0.06), 0.016, C(dk("A8261E", 0.7)), axis=(0, -1, 0), sides=6)
+        for sd in (-1, 1):
+            stroke(bm, (sd * 0.01, -0.06, 0.04), (sd * 0.03, -0.085, 0.005), 0.009, rod)
     return build
 
 
-def rune(col):
+# ---------------------------------------------------------------- runové kameny (Kámen kouzla / posílení)
+def rune(col, kind=0):
     def build(bm):
-        stone, glow = C("7A7670"), G(col)
-        tube(bm, [((0, 0, 0), 0.11, 0.035), ((0, 0, 0.22), 0.1, 0.03), ((0, 0, 0.27), 0.0, 0.0)], sides=6, mat=stone, up=(0, -1, 0))
-        box(bm, (0, -0.033, 0.12), (0.025, 0.012, 0.14), glow)
-        box(bm, (0, -0.033, 0.14), (0.1, 0.012, 0.022), glow)
+        stone, stone2, base = C("7A7670"), C("605C56"), C("4E4A44")
+        glow = G(col)
+        rnd = random.Random(21 + kind)
+        prof = [(0.11, 0.0), (0.08, 0.04), (0.0, 0.045), (-0.08, 0.04), (-0.11, 0.0), (-0.08, -0.04), (0.0, -0.045), (0.08, -0.04)]
+        rings = []
+        for z, k in ((0.03, 0.95), (0.05, 1.0), (0.17, 0.97), (0.24, 0.86), (0.285, 0.6), (0.305, 0.25)):
+            rings.append([(x * k + rnd.uniform(-0.006, 0.006), y * min(1, k + 0.2) + rnd.uniform(-0.003, 0.003), z + rnd.uniform(-0.005, 0.005)) for x, y in prof])
+        fs = loft(bm, rings, stone)
+        for j, f in enumerate(fs):
+            if j % 3 == 0:
+                f.material_index = stone2
+        cbox(bm, (0, 0, 0.018), (0.29, 0.13, 0.036), base, b=0.012)                # podstavec
+        for (x, y, r) in ((0.15, -0.04, 0.03), (-0.16, 0.03, 0.025), (0.12, 0.06, 0.02)):
+            blob(bm, (x, y, r * 0.6), r, stone2, sides=6, squash=0.6, rnd=rnd, jit=0.25)
+        # zářící runa vytesaná na líci (y = -0.045)
+        yf = -0.05
+        if kind == 0:   # kouzlo: kříž s kosočtvercem
+            stroke(bm, (0, yf, 0.08), (0, yf, 0.25), 0.011, glow)
+            stroke(bm, (-0.055, yf, 0.18), (0.055, yf, 0.18), 0.011, glow)
+            for a, b in (((0, 0.22), (0.035, 0.18)), ((0.035, 0.18), (0, 0.14)), ((0, 0.14), (-0.035, 0.18)), ((-0.035, 0.18), (0, 0.22))):
+                stroke(bm, (a[0], yf, a[1]), (b[0], yf, b[1]), 0.007, glow)
+        else:           # posílení: šíp nahoru s příčkami
+            stroke(bm, (0, yf, 0.08), (0, yf, 0.25), 0.011, glow)
+            stroke(bm, (0, yf, 0.25), (-0.05, yf, 0.2), 0.009, glow)
+            stroke(bm, (0, yf, 0.25), (0.05, yf, 0.2), 0.009, glow)
+            stroke(bm, (-0.045, yf, 0.12), (0.045, yf, 0.12), 0.008, glow)
+            stroke(bm, (-0.03, yf, 0.15), (0.03, yf, 0.15), 0.008, glow)
+        gem(bm, (0, yf - 0.004, 0.06), 0.013, glow, axis=(0, -1, 0), sides=6)
     return build
 
 
+# ---------------------------------------------------------------- knihy dovedností / mistrovství
 def book(col, gold=False):
     def build(bm):
-        cover, pages = C(col), C("F2E8CC")
-        box(bm, (0, 0, 0.035), (0.26, 0.2, 0.07), cover)
-        box(bm, (0.008, 0, 0.035), (0.25, 0.185, 0.05), pages)
-        box(bm, (-0.128, 0, 0.035), (0.02, 0.205, 0.075), cover)
+        s = 1.12 if gold else 1.0
+        cover, dark = C(col), C(dk(col, 0.6))
+        pages, pg2 = C("F2E8CC"), C("D6C8A2")
+        metal = C("D8B040") if gold else C("9A9AA4")
+        W, D, H, t = 0.27 * s, 0.2 * s, 0.078 * s, 0.013 * s
+        cbox(bm, (0.004, 0, t / 2), (W, D, t), cover, b=0.004)
+        cbox(bm, (0.004, 0, H - t / 2), (W, D, t), cover, b=0.004)
+        cbox(bm, (0.012, 0, H / 2), (W - 0.022 * s, D - 0.016 * s, H - 2 * t + 0.002), pages, b=0.003)
+        for k in range(3):   # listy na ořízce
+            zz = t + (H - 2 * t) * (k + 1) / 4
+            cbox(bm, (W / 2 - 0.006 * s, 0, zz), (0.006, D - 0.02 * s, 0.002), pg2, b=0.0008)
+        # oblý hřbet s vystouplými pruhy
+        x0 = -W / 2 + 0.006 * s
+        tube(bm, [((x0, -D / 2, H / 2), H / 2 * 0.55, H / 2), ((x0, D / 2, H / 2), H / 2 * 0.55, H / 2)], sides=10, mat=cover, up=(0, 0, 1))
+        for y in (-0.6, 0.0, 0.6):
+            yy = y * D / 2
+            tube(bm, [((x0, yy - 0.007, H / 2), H / 2 * 0.62, H / 2 * 1.06), ((x0, yy + 0.007, H / 2), H / 2 * 0.62, H / 2 * 1.06)], sides=10, mat=metal if gold else dark, up=(0, 0, 1))
+        # kování na rozích ořízky
+        for sy in (-1, 1):
+            for zz in (t / 2, H - t / 2):
+                cbox(bm, (W / 2 - 0.014 * s, sy * (D / 2 - 0.014 * s), zz), (0.036 * s, 0.036 * s, t + 0.005), metal, b=0.004)
+        # znak na desce
+        cbox(bm, (0.01, 0, H + 0.002), (0.1 * s, 0.08 * s, 0.006), dark, b=0.003)
+        cbox(bm, (0.01, 0, H + 0.004), (0.08 * s, 0.06 * s, 0.006), metal, b=0.003)
+        gem(bm, (0.01, 0, H + 0.01), 0.022 * s, G("FF5A3A" if gold else "5AC8FF"), axis=(0, 0, 1), sides=6)
         if gold:
-            box(bm, (0, 0, 0.072), (0.12, 0.1, 0.006), C("D8B040"))
-            gem(bm, (0, 0, 0.078), 0.03, G("FF5A3A"), axis=(0, 0, 1), sides=6)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    gem(bm, (0.01 + sx * 0.03 * s, sy * 0.022 * s, H + 0.008), 0.006, metal, axis=(0, 0, 1), sides=4)
+        # spona přes ořízku
+        cbox(bm, (W / 2 - 0.03 * s, 0, H + 0.002), (0.06 * s, 0.035 * s, 0.006), dark, b=0.002)
+        cbox(bm, (W / 2 + 0.003, 0, H / 2), (0.006, 0.035 * s, H + 0.006), dark, b=0.002)
+        cbox(bm, (W / 2 + 0.006, 0, H * 0.62), (0.008, 0.045 * s, 0.03 * s), metal, b=0.003)
+        # záložka
+        stroke(bm, (0.06 * s, -D / 2 + 0.004, H * 0.5), (0.08 * s, -D / 2 - 0.02, 0.004), 0.009, C("B02A20"), t=0.002)
     return build
 
 
 def precious_gem(bm):
-    g = G("4AD8FF")
-    tube(bm, [((0, 0, 0.02), 0.0, 0.0), ((0, 0, 0.12), 0.1, 0.1), ((0, 0, 0.16), 0.08, 0.08), ((0, 0, 0.17), 0.0, 0.0)], sides=8, mat=g, up=(1, 0, 0))
+    g, g2, g3 = C("4AD8FF"), G("7AE6FF"), C("2A8AB8")   # září jen část plošek korunky
+    S = 12
+    fs = tube(bm, [((0, 0, 0.02), 0.0, 0.0), ((0, 0, 0.08), 0.07, 0.07), ((0, 0, 0.125), 0.115, 0.115)], sides=S, mat=g3, up=(1, 0, 0), cap1=False)
+    for j, f in enumerate(fs):
+        if j % 2:
+            f.material_index = g
+    tube(bm, [((0, 0, 0.125), 0.115, 0.115), ((0, 0, 0.14), 0.115, 0.115)], sides=S, mat=g, up=(1, 0, 0), cap0=False, cap1=False)
+    fs = tube(bm, [((0, 0, 0.14), 0.115, 0.115), ((0, 0, 0.17), 0.09, 0.09), ((0, 0, 0.185), 0.065, 0.065)], sides=S, mat=g, up=(1, 0, 0), phase=math.pi / S * 2, cap0=False)
+    for j, f in enumerate(fs):
+        if j >= 2 * S:
+            f.material_index = g2
+        elif j % 2 == 0:
+            f.material_index = C("A6F2FF")
 
 
+# ---------------------------------------------------------------- šperky (na postavě se nezobrazují, jen na zemi)
 def necklace(col, pend):
     def build(bm):
-        chain, p = C(col), G(pend)
-        n = 16
+        chain, chain2, p = C(col), C(dk(col, 0.7)), G(pend)
+        n = 28
         pts = []
         for k in range(n + 1):
             a = math.pi * 2 * k / n
-            pts.append(((math.sin(a) * 0.16, math.cos(a) * 0.13, 0.015), 0.012, 0.012))
-        tube(bm, pts, sides=4, mat=chain, up=(0, 0, 1), cap0=False, cap1=False)
-        gem(bm, (0, -0.16, 0.025), 0.045, p, axis=(0, 0, 1), sides=6)
+            yy = math.cos(a) * 0.13
+            pts.append(((math.sin(a) * 0.15 * (1 - 0.15 * max(0, -math.cos(a))), yy - 0.03 * max(0, -math.cos(a)), 0.012), 0.009, 0.009))
+        tube(bm, pts, sides=6, mat=chain, up=(0, 0, 1), cap0=False, cap1=False)
+        for k in range(0, n, 2):   # korálky / články
+            (x, y, z), _, _ = pts[k]
+            if y > -0.14:
+                gem(bm, (x, y, z), 0.016, chain2 if k % 4 else chain, axis=(0, 0, 1), sides=6)
+        cbox(bm, (0, 0.13, 0.012), (0.03, 0.016, 0.016), chain2, b=0.004)   # zapínání
+        py = -0.2
+        ring_y(bm, 0.012, 0.004, (0, -0.172, 0.02), chain, n=10, sides=4)     # očko
+        tube(bm, [((0, py, 0.004), 0.045, 0.045), ((0, py, 0.02), 0.045, 0.045), ((0, py, 0.026), 0.038, 0.038)], sides=12, mat=chain, up=(1, 0, 0))   # lůžko
+        gem(bm, (0, py, 0.03), 0.034, p, axis=(0, 0, 1), sides=8)
+        for k in range(4):
+            a = math.pi / 4 + k * math.pi / 2
+            gem(bm, (math.cos(a) * 0.04, py + math.sin(a) * 0.04, 0.026), 0.007, chain2, axis=(0, 0, 1), sides=4)
     return build
 
 
 def earrings(col, pend):
     def build(bm):
-        m, p = C(col), G(pend)
+        m, m2, p = C(col), C(dk(col, 0.7)), G(pend)
         for sd in (-1, 1):
-            x = sd * 0.07
-            pts = [((x + math.sin(math.pi * 2 * k / 10) * 0.04, 0, 0.16 + math.cos(math.pi * 2 * k / 10) * 0.04), 0.009, 0.009) for k in range(11)]
-            tube(bm, pts, sides=4, mat=m, up=(0, 1, 0), cap0=False, cap1=False)
-            tube(bm, [((x, 0, 0.12), 0.008, 0.008), ((x, 0, 0.08), 0.008, 0.008)], sides=4, mat=m)
-            gem(bm, (x, 0, 0.05), 0.035, p, axis=(0, 0, 1), sides=6)
+            x = sd * 0.075
+            hook = [((x + math.sin(math.pi * 1.6 * k / 10 - 0.3) * 0.035, 0, 0.2 + math.cos(math.pi * 1.6 * k / 10 - 0.3) * 0.035), 0.006, 0.006) for k in range(11)]
+            tube(bm, hook, sides=5, mat=m, up=(0, 1, 0))
+            ring_y(bm, 0.022, 0.006, (x, 0, 0.145), m, n=14, sides=5)
+            gem(bm, (x, 0, 0.118), 0.012, m2, axis=(0, 0, 1), sides=6)
+            tube(bm, [((x, 0, 0.11), 0.004, 0.004), ((x, 0, 0.09), 0.004, 0.004)], sides=4, mat=m)
+            tube(bm, [((x, 0, 0.088), 0.02, 0.02), ((x, 0, 0.078), 0.028, 0.028), ((x, 0, 0.03), 0.028, 0.028), ((x, 0, 0.018), 0.0, 0.0)], sides=8, mat=m, up=(0, -1, 0))
+            gem(bm, (x, -0.022, 0.055), 0.024, p, axis=(0, -1, 0), sides=8)
+            gem(bm, (x, 0.022, 0.055), 0.024, p, axis=(0, 1, 0), sides=8)
     return build
 
 
@@ -432,7 +636,7 @@ ITEMS = {
     "purple_potion_s": elixir("A040E0", "s"), "purple_potion_m": elixir("A040E0", "m"), "purple_potion_l": elixir("A040E0", "l"),
     "mat_wolf_claw": claw, "mat_boar_tusk": tusk, "mat_bear_gall": gall, "mat_black_ore": ore,
     "town_scroll": scroll("3A6AC8"), "blessing_scroll": scroll("D8B040"),
-    "enchant_item": rune("5AC8FF"), "reinforce_item": rune("FF8A3A"),
+    "enchant_item": rune("5AC8FF"), "reinforce_item": rune("FF8A3A", 1),
     "skill_book": book("2E5A9A"), "master_book": book("7A1E1E", gold=True), "precious_gem": precious_gem,
     "wood_necklace": necklace("8A5A2C", "C8E070"), "copper_necklace": necklace("C87A4A", "E06040"),
     "silver_necklace": necklace("C8CCD4", "70B8FF"), "gold_necklace": necklace("E0B840", "FF4A6A"),

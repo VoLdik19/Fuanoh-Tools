@@ -76,11 +76,24 @@ def shield(o):
             w, h = 0.26, 0.34
             out = [(-w, h), (w, h), (w, -h * 0.4), (0, -h), (-w, -h * 0.4)]
             slab(bm, out, 0.04, c)
+            # v0.13.1: prkna ve dvou odstínech, kovový lem po obvodu, nýty a puklice – kvalitou jako ostatní štíty
+            alt = M(mul(hexcol(o["face"]), 0.82))
+            zb = lambda x: -h * 0.4 - h * 0.6 * (1 - abs(x) / w) + 0.03   # spodní hrana obrysu (s rezervou)
+            for x0 in (-w / 2, w / 2):   # každé druhé prkno tmavší
+                x1 = x0 + w / 2
+                slab(bm, [(x0 + 0.004, h - 0.01), (x1 - 0.004, h - 0.01), (x1 - 0.004, zb(x1)), (x0 + 0.004, zb(x0))], 0.006, alt, y=-0.022)
+            seam = M(mul(hexcol(o["face"]), 0.55))
             for k in (-1, 0, 1):
-                box(bm, (k * w * 0.66, -0.022, 0.0), (0.008, 0.006, h * 1.6), M(mul(hexcol(o["face"]), 0.65)))
-            for z in (h * 0.65, -h * 0.15):
-                box(bm, (0, -0.025, z), (w * 2.02, 0.01, 0.04), M(o["metal"]))
-            gem(bm, (0, -0.03, h * 0.25), 0.06, M(o["metal"]), axis=(0, -1, 0), sides=8)
+                box(bm, (k * w * 0.5, -0.022, 0.0), (0.006, 0.006, h * 1.5), seam)
+            met = M(o["metal"])
+            rim = [(x * 1.0, z * 1.0) for x, z in out] + [out[0]]
+            tube(bm, [((x, 0, z), 0.026, 0.016) for x, z in rim], sides=5, mat=met, up=(0, 1, 0))
+            for z in (h * 0.6, -h * 0.2):
+                box(bm, (0, -0.026, z), (w * 1.96, 0.012, 0.045), met)
+                for x in (-w * 0.8, -w * 0.3, w * 0.3, w * 0.8):
+                    gem(bm, (x, -0.034, z), 0.012, M(mul(hexcol(o["metal"]), 1.4)), axis=(0, -1, 0), sides=6)
+            tube(bm, [((0, -0.02, h * 0.2), 0.085, 0.085), ((0, -0.04, h * 0.2), 0.08, 0.08), ((0, -0.07, h * 0.2), 0.05, 0.05), ((0, -0.085, h * 0.2), 0.0, 0.0)],
+                 sides=10, mat=met, up=(0, 0, 1))
         else:  # kulatý štít
             R = o.get("r", 0.3)
             vt_y = lambda rings, mat, sides=20: tube(bm, [((0, y, 0), r, r) for y, r in rings], sides=sides, mat=mat, up=(0, 0, 1))
