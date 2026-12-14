@@ -41,3 +41,6 @@ docker compose logs -f        # kontrola
   pomalý příjemce s frontou nad 4000 zpráv se odpojí. Kontrola verze hry už při připojení.
 - Proměnné prostředí: `FUANOH_MAX_ROOMS`, `FUANOH_MAX_CLIENTS`.
 - Kontroly proti podvádění (rychlost pohybu, dosah a síla zásahů, sbírání…) dělá hostitel ve hře, relay do dat nevidí.
+
+## Veřejné hry (v0.14.0)
+Hostitel s `public=1&name=JMÉNO&level=N` se objeví v `GET /rooms?v=<verze sítě>` (JSON `{"rooms":[{code,name,players,max,level}]}`, jen místnosti s připojeným hostitelem a stejnou verzí, nejvýš 50). Hostitel posílá `#meta N` (level) každých 15 s.

@@ -1,7 +1,8 @@
 """Rekvizity a prostředí Fuanoh (v0.11) – low-poly, Blender 5.3.
 
 Spuštění (na pozadí):
-    blender -b -P Tools/blender/fuanoh_props.py -- [--only id1,id2] [--render]
+    blender -b -P Tools/blender/fuanoh_props.py -- [--only id1,id2] [--render] [--icons]
+    --icons: ikony 128×128 předmětů z modelů (Resources/Icons/Items/<id>.png), ať inventář vypadá jako to, co leží na zemi
 
 Výstup:
     Resources/Models/Props/<id>.fbx   – prostředí (stromy, kameny, sloupy, kovadlina, seno, sudy, bedny, pochodeň)
@@ -27,6 +28,8 @@ OUT_ITEMS = os.path.join(fw.RES, "Models", "Items")
 ARGS = fw.ARGS
 ONLY = fw.ONLY
 RENDER = "--render" in ARGS
+ICONS = "--icons" in ARGS          # v0.14.0 (G1): ikony předmětů z modelů → Resources/Icons/Items/<id>.png
+OUT_ICONS = os.path.join(fw.RES, "Icons", "Items")
 
 
 def C(h):
@@ -699,7 +702,32 @@ def render_row(entries, path, scale_items=1.0):
     bpy.ops.render.render(write_still=True)
 
 
+def item_icons(sel):
+    """Ikona = stejný model jako na zemi. Ploché předměty (náhrdelník, náušnice) se natočí shora, vysoké mírně z boku."""
+    os.makedirs(OUT_ICONS, exist_ok=True)
+    for mid, build in ITEMS.items():
+        if sel and mid not in sel:
+            continue
+        fw.clear()
+        MAT_ORDER.clear()
+        ob = fw.make_object(mid, build)
+        d = ob.dimensions
+        flat = d.z < 0.45 * max(d.x, d.y)
+        rot = (62, 0, -28) if flat else (14, 0, -24)
+        ortho = None
+        if "_potion_" in mid:   # lektvary S/M/L: stejný záběr jako pro velký → menší lahvička je na ikoně menší
+            ob.rotation_euler = tuple(math.radians(a) for a in rot)
+            bpy.context.view_layer.update()
+            size = max(ob.dimensions.x, ob.dimensions.z)
+            ortho = size * 1.12 * POTION_SCALE["l"] / POTION_SCALE[mid[-1]]
+        fw.render_icon(ob, 1, os.path.join(OUT_ICONS, mid + ".png"), rot=rot, ortho=ortho)
+        print("[Fuanoh] icon", mid, "flat" if flat else "")
+
+
 def main():
+    if ICONS:
+        item_icons(ONLY.split(",") if ONLY else None)
+        return
     os.makedirs(OUT_PROPS, exist_ok=True)
     os.makedirs(OUT_ITEMS, exist_ok=True)
     allv = [(k, v, OUT_PROPS) for k, v in PROPS.items()] + [(k, v, OUT_ITEMS) for k, v in ITEMS.items()]

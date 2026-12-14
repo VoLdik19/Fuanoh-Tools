@@ -9,6 +9,7 @@ Protokol (textové rámce, jeden rámec = jeden řádek protokolu hry):
              /host?v=..&code=KÓD&token=TOKEN             → obnovení místnosti po výpadku (do HOST_GRACE s), pak "#sync 1,3,…"
              relay → hostitel: "#join ID", "#leave ID", "ID|řádek"
              hostitel → relay: "ID|řádek" (jednomu hráči), "*|řádek" (všem), "#kick ID"
+             /host?v=..&public=1&name=JMÉNO&level=N       → veřejná místnost (GET /rooms?v= ji vypíše), "#meta N" mění level
   Hráč:      /join/KÓD?v=<verze sítě>                    → relay pošle "#ok", pak už jen řádky hry oběma směry
              relay → hráč i "#hostlost" / "#hostback", když hostitel na chvíli vypadne
 Kódy zavření (WebSocket close code): 4401 vyhozen, 4403 špatný token, 4404 místnost neexistuje,
@@ -102,6 +103,15 @@ class Room:
         self.clients: dict[int, Peer] = {}
         self.next_cid = 1
         self.host_lost_at = 0.0
+        self.public = False      # veřejná místnost = je v seznamu /rooms (M5)
+        self.name = ""
+        self.level = 1
+
+
+def clean_name(s: str) -> str:
+    """Název místnosti do seznamu: bez řídicích a HTML/rich-text znaků, max. 24 znaků."""
+    s = "".join(ch for ch in (s or "") if ch.isprintable() and ch not in "<>\"|")
+    return s.strip()[:24] or "Fuanoh"
 
 
 rooms: dict[str, Room] = {}
@@ -158,8 +168,17 @@ async def health():
     return {"ok": True, "rooms": len(rooms), "players": sum(len(r.clients) for r in rooms.values())}
 
 
+@app.get("/rooms")
+async def list_rooms(v: int = 0):
+    """Veřejné místnosti pro danou verzi hry (M5): jen s připojeným hostitelem, nejvýš 50, plné na konci."""
+    out = [{"code": r.code, "name": r.name, "players": len(r.clients) + 1, "max": MAX_CLIENTS + 1, "level": r.level}
+           for r in rooms.values() if r.public and r.host is not None and r.version == v]
+    out.sort(key=lambda r: (r["players"] >= r["max"], -r["players"]))
+    return {"rooms": out[:50]}
+
+
 @app.websocket("/host")
-async def host_endpoint(ws: WebSocket, v: int = 0, code: str = "", token: str = ""):
+async def host_endpoint(ws: WebSocket, v: int = 0, code: str = "", token: str = "", public: int = 0, name: str = "", level: int = 1):
     await ws.accept()
     if not allow_attempt(client_ip(ws)):
         await ws.close(4429, "moc pokusu")
@@ -180,6 +199,9 @@ async def host_endpoint(ws: WebSocket, v: int = 0, code: str = "", token: str = 
             await ws.close(4429, "plno")
             return
         room = Room(new_code(), v)
+        room.public = public == 1
+        room.name = clean_name(name)
+        room.level = max(1, min(99, level))
         rooms[room.code] = room
         resumed = False
     me = Peer(ws)
@@ -199,6 +221,10 @@ async def host_endpoint(ws: WebSocket, v: int = 0, code: str = "", token: str = 
                 break
             if not rate.ok():
                 continue   # hostitele neodpojujeme, jen zahodíme přebytek
+            if msg.startswith("#meta "):         # hostitel hlásí svůj level pro seznam veřejných her
+                if msg[6:].strip().isdigit():
+                    room.level = max(1, min(99, int(msg[6:].strip())))
+                continue
             if msg.startswith("#kick "):
                 p = room.clients.get(int(msg[6:]) if msg[6:].isdigit() else -1)
                 if p:

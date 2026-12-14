@@ -602,7 +602,8 @@ def export(ob, path):
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True, mesh_smooth_type="FACE", add_leaf_bones=False)
 
 
-def render_icon(ob, cells, path, rot=(8, 0, -22)):
+def render_icon(ob, cells, path, rot=(8, 0, -22), ortho=None):
+    """ortho = pevná velikost záběru (předmět stojí dole) – varianty jedné věci pak mají na ikoně různou velikost."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -633,6 +634,9 @@ def render_icon(ob, cells, path, rot=(8, 0, -22)):
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = max(wz, wx / aspect) * 1.1
+    if ortho:
+        cam.data.ortho_scale = ortho
+        cz = min(zs) + ortho * cells * 0.5 - ortho * 0.06
     cam.location = (cx, -5, cz)
     cam.rotation_euler = (math.radians(90), 0, 0)
     sc.collection.objects.link(cam)
