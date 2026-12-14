@@ -1,0 +1,16 @@
+# Caddy před relay serverem: HTTPS certifikát (Let's Encrypt) zařídí sám, WebSockety přeposílá automaticky.
+# Nahraď relay.example.cz svou doménou (DNS záznam A musí mířit na IP serveru, porty 80 a 443 otevřené).
+relay.example.cz {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8765
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/fuanoh-relay.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

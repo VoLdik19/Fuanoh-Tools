@@ -1,0 +1,19 @@
+# systemd služba pro relay (Linux). Kopírovat do /etc/systemd/system/, pak:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now fuanoh-relay
+[Unit]
+Description=Fuanoh relay server (hra přes internet)
+After=network-online.target
+
+[Service]
+User=fuanoh
+WorkingDirectory=/opt/fuanoh-relay
+ExecStart=/opt/fuanoh-relay/venv/bin/uvicorn relay:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips 127.0.0.1 --ws-ping-interval 15 --ws-ping-timeout 15 --ws-max-size 67108864 --log-level warning
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

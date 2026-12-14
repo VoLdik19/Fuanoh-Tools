@@ -66,7 +66,7 @@ foreach ($t in $tests) {
         "valley" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-valleytest", "-lang", "cs") $log) 240
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
-            $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL" -Quiet)
+            $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-Object -First 6
         }
         "temple" {
@@ -106,7 +106,7 @@ foreach ($t in $tests) {
             $timedOut = Wait-Game @($h, $c) 240
             $hl = Get-Content "$dir\temple_host_log.txt" -ErrorAction SilentlyContinue
             $cl = Get-Content "$dir\temple_client_log.txt" -ErrorAction SilentlyContinue
-            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -Quiet)
+            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = @($hl | Select-String -Pattern "FAIL|chest|mul|done" | ForEach-Object { $_.Line }) + @($cl | Select-String -Pattern "FAIL|chest|done" | ForEach-Object { $_.Line })
         }
         "pvp" {
@@ -117,8 +117,23 @@ foreach ($t in $tests) {
             $timedOut = Wait-Game @($h, $c) 300
             $hl = Get-Content "$dir\pvp_host_log.txt" -ErrorAction SilentlyContinue
             $cl = Get-Content "$dir\pvp_client_log.txt" -ErrorAction SilentlyContinue
-            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -Quiet)
+            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = @($hl | Select-Object -Last 3) + @($cl | Select-Object -Last 3)
+        }
+        "net" {
+            # hra přes internet: lokální relay (FastAPI) + host a klient s kódem místnosti; výpadek, návrat, podvody
+            $logC = Join-Path $Out "net_client.log"; $logs += $logC
+            $relay = Start-Process python -ArgumentList "`"$PSScriptRoot\relay\relay.py`"" -PassThru -WindowStyle Hidden
+            Start-Sleep -Seconds 3
+            $h = Start-Game @("-nettest", "host", "`"$dir`"", "ws://127.0.0.1:8765") $log 800 450
+            Start-Sleep -Seconds 8
+            $c = Start-Game @("-nettest", "client", "`"$dir`"", "ws://127.0.0.1:8765") $logC 800 450
+            $timedOut = Wait-Game @($h, $c) 240
+            if (-not $relay.HasExited) { $relay.Kill() }
+            $hl = Get-Content "$dir\net_host_log.txt" -ErrorAction SilentlyContinue
+            $cl = Get-Content "$dir\net_client_log.txt" -ErrorAction SilentlyContinue
+            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = @($hl) + @($cl)
         }
         "trade" {
             $logC = Join-Path $Out "trade_client.log"; $logs += $logC
@@ -128,7 +143,7 @@ foreach ($t in $tests) {
             $timedOut = Wait-Game @($h, $c) 200
             $hl = Get-Content "$dir\trade_host_log.txt" -ErrorAction SilentlyContinue
             $cl = Get-Content "$dir\trade_client_log.txt" -ErrorAction SilentlyContinue
-            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -Quiet)
+            $ok = $hl -and $cl -and -not (@($hl) + @($cl) | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = @($hl) + @($cl)
         }
         default { Write-Host "Neznámý test: $t" -ForegroundColor Yellow; continue }
