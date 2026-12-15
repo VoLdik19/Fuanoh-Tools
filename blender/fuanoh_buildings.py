@@ -414,23 +414,277 @@ def broken_seal(bm):
         tube(bm, [(tuple(c - V((0, 0, 0.22))), 0.0, 0.0), (tuple(c), 0.08, 0.08), (tuple(c + V((0, 0, 0.28))), 0.0, 0.0)], sides=4, mat=glow2)
 
 
+# ================================================================== v0.18.0: keře, platforma Teleportéra, orčí tábory
+def clump(bm, c, r, mat, rnd, sides=6, squash=0.78, jit=0.2):
+    """Hranatý chomáč listí: prstence po výšce s rozkmitanými vrcholy."""
+    c = V(c)
+    rings = [(-1.0, 0.0), (-0.6, 0.78), (0.0, 1.0), (0.55, 0.8), (1.0, 0.0)]
+    pts = [(c + V((0, 0, z * r * squash)), rr * r, rr * r) for z, rr in rings]
+    fs = tube(bm, pts, sides=sides, mat=mat, up=(1, 0, 0), phase=rnd.uniform(0, 1))
+    for v in {v for f in fs for v in f.verts}:
+        v.co += V((rnd.uniform(-jit, jit), rnd.uniform(-jit, jit), rnd.uniform(-jit, jit) * 0.6)) * r
+
+
+def bush(variant):
+    """Keř: několik větviček z jednoho místa a 7–11 chomáčů listí v nepravidelné kopuli (Tint = barva listí, suché keře žlutohnědé).
+    variant 2 = suchý trnitý keř: méně listí, víc holých větviček s tenkými konci."""
+    def build(bm):
+        rnd = random.Random(70 + variant)
+        twig = C("4A3826")
+        n_tw = 5 if variant < 2 else 9
+        for k in range(n_tw):
+            a = k * 2 * math.pi / n_tw + rnd.uniform(-0.3, 0.3)
+            l = rnd.uniform(0.55, 0.95) * (1.25 if variant == 2 else 1.0)
+            end = V((math.cos(a) * l * 0.7, math.sin(a) * l * 0.7, l * rnd.uniform(0.7, 1.05)))
+            tube(bm, [((0, 0, 0), 0.05, 0.05), (tuple(end * 0.55), 0.03, 0.03), (tuple(end), 0.008, 0.008)], sides=4, mat=twig)
+            if variant == 2:   # rozvětvení na konci
+                for s in (-1, 1):
+                    e2 = end + V((math.cos(a + s * 0.9) * 0.25, math.sin(a + s * 0.9) * 0.25, 0.18))
+                    tube(bm, [(tuple(end * 0.8), 0.015, 0.015), (tuple(e2), 0.004, 0.004)], sides=3, mat=twig)
+        n = (9, 11, 5)[variant]
+        tones = ("FFFFFF", "E4E4DA", "CACABC", "F2F2EA")
+        for k in range(n):
+            a = rnd.uniform(0, 2 * math.pi)
+            rr = rnd.uniform(0.15, 0.62) * (0.8 if variant == 2 else 1.0)
+            z = rnd.uniform(0.32, 0.8) * (1.15 if variant == 1 else 1.0) - rr * 0.25
+            r = rnd.uniform(0.26, 0.42) * (0.75 if variant == 2 else 1.0)
+            clump(bm, (math.cos(a) * rr, math.sin(a) * rr * (1.25 if variant == 1 else 1.0), z + r * 0.4), r, T(tones[k % 4]), rnd)
+    return build
+
+
+def tele_dais(bm):
+    """Platforma Teleportéra: osmiboká kamenná deska se schodem a obrubou, dlažba v kruzích, runový kruh a runy (modrá záře),
+    uprostřed hvězdicová intarzie. Nízká (0,22 m), aby se na ni dalo vejít. Předek k -Y."""
+    st, dk, edge, inlay = C("7A766F"), C("4C4944"), C("948F86"), C("5E5A54")
+    glow, glow2 = G("5AA0FF"), G("9CC8FF")
+    vt(bm, [(0.0, 4.75), (0.1, 4.75)], dk, sides=8)                      # podstava
+    vt(bm, [(0.1, 4.45), (0.12, 4.45), (0.14, 4.4)], edge, sides=8)       # schod s okosením
+    vt(bm, [(0.14, 4.05), (0.2, 4.05), (0.22, 3.98)], st, sides=8)        # horní deska
+    # dlažba: spáry jako tmavé paprsky a soustředné kruhy
+    for k in range(16):
+        a = k * math.pi / 8 + math.pi / 16
+        p0 = V((math.cos(a) * 1.9, math.sin(a) * 1.9, 0.222)); p1 = V((math.cos(a) * 3.9, math.sin(a) * 3.9, 0.222))
+        tube(bm, [(tuple(p0), 0.03, 0.006), (tuple(p1), 0.03, 0.006)], sides=4, mat=dk, up=(0, 0, 1))
+    for R in (3.25, 2.55):
+        ring = []
+        for k in range(33):
+            a = k * 2 * math.pi / 32
+            ring.append(((math.cos(a) * R, math.sin(a) * R, 0.222), 0.035, 0.006))
+        tube(bm, ring, sides=4, mat=dk, up=(0, 0, 1), cap0=False, cap1=False)
+    # runový kruh (souvislý) a 8 run
+    ring = [((math.cos(k * 2 * math.pi / 40) * 2.2, math.sin(k * 2 * math.pi / 40) * 2.2, 0.226), 0.07, 0.012) for k in range(41)]
+    tube(bm, ring, sides=4, mat=glow, up=(0, 0, 1), cap0=False, cap1=False)
+    for k in range(8):
+        a = k * math.pi / 4
+        c = V((math.cos(a) * 2.9, math.sin(a) * 2.9, 0.226))
+        t = V((-math.sin(a), math.cos(a), 0))
+        d = V((math.cos(a), math.sin(a), 0))
+        # runa: svislá čárka a dvě šikmé
+        beam(bm, tuple(c - d * 0.2), tuple(c + d * 0.2), 0.05, glow2)
+        beam(bm, tuple(c + d * 0.2), tuple(c + d * 0.02 + t * 0.16), 0.045, glow2)
+        beam(bm, tuple(c - d * 0.05), tuple(c - d * 0.2 + t * 0.15), 0.045, glow2)
+    # střed: tmavý kruh s osmicípou hvězdou (záře je v kódu – světlo + částice)
+    vt(bm, [(0.2, 1.55), (0.228, 1.55)], inlay, sides=16)
+    for k in range(8):
+        a = k * math.pi / 4
+        tip = V((math.cos(a) * 1.4, math.sin(a) * 1.4, 0.232))
+        l = V((math.cos(a + 0.35) * 0.45, math.sin(a + 0.35) * 0.45, 0.232)); r = V((math.cos(a - 0.35) * 0.45, math.sin(a - 0.35) * 0.45, 0.232))
+        vs = [bm.verts.new(l), bm.verts.new(tip), bm.verts.new(r), bm.verts.new(V((0, 0, 0.232)))]
+        bm.faces.new((vs[3], vs[0], vs[1], vs[2])[::-1]).material_index = glow
+    vt(bm, [(0.226, 0.42), (0.24, 0.42)], glow2, sides=12)
+
+
+def tele_stone(bm):
+    """Runový sloupek kolem platformy: zúžený kámen s hlavicí, svítící runa na vnitřní straně (-Y), mech u paty."""
+    st, cap, moss, glow = C("8A857D"), C("6A665F"), C("4E5E34"), G("5AA0FF")
+    box(bm, (0, 0, 0.08), (0.72, 0.72, 0.16), cap)
+    tube(bm, [((0, 0, 0.16), 0.3, 0.3), ((0, 0, 1.25), 0.24, 0.24), ((0, 0, 1.38), 0.27, 0.27)], sides=4, mat=st, phase=math.pi / 4)
+    tube(bm, [((0, 0, 1.38), 0.3, 0.3), ((0, 0, 1.5), 0.3, 0.3), ((0, 0, 1.68), 0.0, 0.0)], sides=4, mat=cap, phase=math.pi / 4)
+    y = -0.215
+    beam(bm, (0, y, 0.6), (0, y, 1.05), 0.06, glow)
+    beam(bm, (0, y, 1.0), (0.13, y, 0.86), 0.05, glow)
+    beam(bm, (0, y, 0.75), (-0.13, y, 0.62), 0.05, glow)
+    for k in range(3):
+        a = k * 2.1 + 0.6
+        box(bm, (math.cos(a) * 0.38, math.sin(a) * 0.38, 0.05), (0.26, 0.22, 0.1), moss)
+
+
+def tele_brazier(bm):
+    """Kamenná mísa s ohněm na vyřezávaném podstavci (plamen = záře, světlo dodá hra)."""
+    st, dk, ember, flame = C("6E6A63"), C("45423D"), G("FF6A1A"), G("FF9A30")
+    vt(bm, [(0.0, 0.42), (0.12, 0.42), (0.16, 0.3), (0.62, 0.2), (0.7, 0.26), (0.78, 0.46), (0.9, 0.5), (0.94, 0.44)], st, sides=8)
+    vt(bm, [(0.3, 0.215), (0.34, 0.215)], dk, sides=8)
+    vt(bm, [(0.84, 0.4), (0.9, 0.36)], ember, sides=8)
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        r = 0.12 + 0.08 * (k % 2)
+        tube(bm, [((math.cos(a) * r, math.sin(a) * r, 0.88), 0.11, 0.11), ((math.cos(a) * r * 0.6, math.sin(a) * r * 0.6, 1.15 + 0.12 * (k % 2)), 0.06, 0.06),
+                  ((math.cos(a) * r * 0.3, math.sin(a) * r * 0.3, 1.38 + 0.15 * (k % 3)), 0.0, 0.0)], sides=4, mat=flame)
+
+
+def orc_tent(bm):
+    """Orčí stan z kůží: šestiboký, stěny prověšené mezi tyčemi, tyče trčí nad vrchol, švy, vchod s odhrnutou chlopní, kameny na lemu.
+    Tint = barva kůže. Vchod k -Y."""
+    hide, dark = T("FFFFFF"), T("A8A8A8")
+    wood, rope, stone = C("4E3622"), C("8A7350"), C("5E5A55")
+    R, H = 1.85, 2.75
+    n = 6
+    apex = V((0, 0, H))
+    base = [V((math.cos(k * 2 * math.pi / n + math.pi / 2), math.sin(k * 2 * math.pi / n + math.pi / 2), 0)) * R for k in range(n)]
+    for k in range(n):
+        a, b = base[k], base[(k + 1) % n]
+        mid = (a + b) / 2
+        inward = -mid.normalized() * 0.22
+        door = k == 4 or k == 3   # strany kolem -Y
+        if k == 4:
+            # vchod: spodní půlka stěny chybí, je tam tmavý otvor a odhrnutá chlopeň
+            m1 = a + (apex - a) * 0.45; m2 = b + (apex - b) * 0.45; mm = mid + inward + (apex - mid - inward) * 0.45
+            for tri in ((m1, mm, apex), (mm, m2, apex)):
+                bm.faces.new([bm.verts.new(p) for p in tri]).material_index = hide
+            hole = [bm.verts.new(p) for p in (a * 0.98 + V((0, 0, 0.01)), b * 0.98 + V((0, 0, 0.01)), m2 * 0.98, mm * 0.98, m1 * 0.98)]
+            bm.faces.new(hole).material_index = C("1A1410")
+            fl = [bm.verts.new(p) for p in (m2, b + (m2 - b) * 0.05 + V((0.35, -0.35, 0)), b + V((0.55, -0.25, 0.02)))]
+            bm.faces.new(fl).material_index = dark
+            continue
+        # dva trojúhelníky přes prověšený střed (stěna mezi tyčemi)
+        mz = mid + inward + V((0, 0, 0.15))
+        for tri in ((a, mz, apex), (mz, b, apex), (a, b, mz)):
+            pass
+        vs = [bm.verts.new(p) for p in (a, mz, apex)]; bm.faces.new(vs).material_index = hide if k % 2 else dark
+        vs = [bm.verts.new(p) for p in (mz, b, apex)]; bm.faces.new(vs).material_index = hide
+        vs = [bm.verts.new(p) for p in (a, b, mz)]; bm.faces.new(vs).material_index = hide
+        # šev přes stěnu
+        beam(bm, tuple(mid * 0.98 + V((0, 0, 0.05))), tuple(apex + (mid - apex) * 0.08), 0.035, C("3A2A1C"))
+    for k in range(n):   # tyče: od lemu přes vrchol ven
+        a = base[k]
+        top = apex + (apex - a).normalized() * 0.0 + V((-a.x * 0.12, -a.y * 0.12, 0.55))
+        tube(bm, [(tuple(a * 1.02), 0.05, 0.05), (tuple(top), 0.035, 0.035)], sides=5, mat=wood)
+    for k in range(3):   # provaz kolem vrcholu
+        vt(bm, [(H - 0.18 + k * 0.06, 0.12 - k * 0.02), (H - 0.15 + k * 0.06, 0.12 - k * 0.02)], rope, sides=6)
+    rnd = random.Random(5)
+    for k in range(n * 2):   # kameny přidržující lem
+        a = k * math.pi / n + rnd.uniform(-0.1, 0.1)
+        if -2.4 < a - math.pi * 1.5 < -1.5 and False:
+            continue
+        box(bm, (math.cos(a) * (R + 0.05), math.sin(a) * (R + 0.05), 0.07), (0.24, 0.2, 0.14), stone)
+
+
+def orc_totem(bm):
+    """Orčí totem: vyřezávaný kmen se třemi tvářemi nad sebou (obočí, oči, nos, kly), malované pruhy,
+    nahoře roztažená křídla a lebka s rohy. Předek k -Y."""
+    wood, dark, red, black, bone, ochre = C("6A4A2C"), C("3E2A18"), C("8E2A1C"), C("1E1814"), C("D8CFB4"), C("B07A2A")
+    rnd = random.Random(9)
+    vt(bm, [(0.0, 0.42), (0.25, 0.38), (0.3, 0.33)], dark, sides=8)
+    z = 0.3
+    paints = (red, ochre, black)
+    for i in range(3):
+        h = 0.95 - i * 0.08
+        r = 0.34 - i * 0.03
+        vt(bm, [(z, r), (z + h * 0.15, r * 1.04), (z + h * 0.85, r), (z + h, r * 0.9)], wood, sides=8)
+        vt(bm, [(z + h * 0.02, r * 1.02), (z + h * 0.12, r * 1.02)], paints[i], sides=8)   # malovaný pás
+        y = -r * 0.98
+        box(bm, (0, y - 0.04, z + h * 0.72), (r * 1.5, 0.12, 0.1), dark)                    # obočí
+        for sx in (-1, 1):
+            box(bm, (sx * r * 0.38, y - 0.02, z + h * 0.6), (r * 0.36, 0.06, 0.12), black)  # oči
+            box(bm, (sx * r * 0.38, y - 0.035, z + h * 0.6), (r * 0.14, 0.05, 0.06), red if i != 0 else ochre)
+            tube(bm, [((sx * r * 0.42, y - 0.02, z + h * 0.22), 0.05, 0.05), ((sx * r * 0.5, y - 0.12, z + h * 0.42), 0.0, 0.0)], sides=4, mat=bone)   # kly
+        tube(bm, [((0, y, z + h * 0.58), 0.07, 0.07), ((0, y - 0.16, z + h * 0.42), 0.05, 0.03), ((0, y - 0.02, z + h * 0.36), 0.04, 0.04)], sides=4, mat=wood)   # nos
+        box(bm, (0, y - 0.03, z + h * 0.25), (r * 1.1, 0.06, 0.08), black)                  # ústa
+        z += h
+    # křídla
+    for sx in (-1, 1):
+        pts = [(0.0, z - 0.25), (sx * 0.9, z - 0.05), (sx * 1.25, z + 0.18), (sx * 1.0, z - 0.12), (sx * 0.75, z - 0.25), (sx * 0.45, z - 0.35)]
+        f = [bm.verts.new((x, -0.05, zz)) for x, zz in pts]
+        b = [bm.verts.new((x, 0.05, zz)) for x, zz in pts]
+        fs = [bm.faces.new(f if sx < 0 else list(reversed(f))), bm.faces.new(b if sx > 0 else list(reversed(b)))]
+        for k in range(len(pts)):
+            j = (k + 1) % len(pts)
+            fs.append(bm.faces.new((f[k], f[j], b[j], b[k]) if sx > 0 else (f[j], f[k], b[k], b[j])))
+        for ff in fs: ff.material_index = red
+        for k in range(3):   # pera
+            x = sx * (0.55 + k * 0.25)
+            tube(bm, [((x, -0.06, z - 0.18 - k * 0.04), 0.04, 0.015), ((x * 1.04, -0.08, z - 0.55 - k * 0.06), 0.0, 0.0)], sides=3, mat=black if k % 2 else ochre)
+    # lebka s rohy
+    tube(bm, [((0, 0, z), 0.18, 0.18), ((0, 0, z + 0.16), 0.24, 0.26), ((0, 0, z + 0.36), 0.22, 0.24), ((0, 0, z + 0.48), 0.0, 0.0)], sides=7, mat=bone, up=(1, 0, 0))
+    box(bm, (0, -0.18, z + 0.08), (0.26, 0.18, 0.12), bone)
+    for sx in (-0.09, 0.09):
+        box(bm, (sx, -0.25, z + 0.24), (0.08, 0.05, 0.08), black)
+    for sx in (-1, 1):
+        tube(bm, [((sx * 0.2, 0, z + 0.3), 0.07, 0.07), ((sx * 0.48, -0.05, z + 0.45), 0.05, 0.05), ((sx * 0.62, -0.02, z + 0.8), 0.0, 0.0)], sides=5, mat=bone)
+
+
+def spear_rack(bm):
+    """Stojan na oštěpy: dvě kozy (X) spojené dvěma příčkami, 4 oštěpy opřené hroty nahoru – ratiště stojí na zemi
+    a opírá se o horní příčku v zářezu. Štít opřený o bok. Předek k -Y."""
+    wood, dark, iron, rope, hide = C("5E4028"), C("3E2A18"), C("6E6E72"), C("8A7350"), C("7A5A3A")
+    for x in (-0.95, 0.95):
+        beam(bm, (x, -0.45, 0.0), (x, 0.25, 1.35), 0.09, wood)
+        beam(bm, (x, 0.45, 0.0), (x, -0.25, 1.35), 0.09, wood)
+        vt(bm, [(1.0, 0.07), (1.08, 0.07)], rope, sides=6, x=x, y=0.0)
+    beam(bm, (-1.05, 0.0, 1.12), (1.05, 0.0, 1.12), 0.1, dark)     # horní příčka (opěra)
+    beam(bm, (-1.0, 0.25, 0.32), (1.0, 0.25, 0.32), 0.08, dark)    # spodní příčka (patky)
+    for k in range(4):
+        x = -0.6 + k * 0.4
+        foot = V((x, 0.3, 0.0)); rest = V((x, -0.05, 1.12 + 0.06))
+        d = (rest - foot).normalized()
+        top = foot + d * 2.25
+        tube(bm, [(tuple(foot), 0.03, 0.03), (tuple(top), 0.028, 0.028)], sides=5, mat=wood)
+        # hrot: listový tvar navazující na ratiště
+        b0 = top; b1 = top + d * 0.12; b2 = top + d * 0.32; b3 = top + d * 0.48
+        tube(bm, [(tuple(b0), 0.04, 0.04), (tuple(b1), 0.075, 0.025), (tuple(b2), 0.06, 0.02), (tuple(b3), 0.0, 0.0)], sides=4, mat=iron, up=(1, 0, 0))
+        tube(bm, [(tuple(top - d * 0.1), 0.04, 0.04), (tuple(top), 0.04, 0.04)], sides=5, mat=rope)
+    # štít opřený o levou kozu
+    c = V((-1.25, -0.15, 0.48))
+    tube(bm, [(tuple(c + V((0.06, 0, 0))), 0.46, 0.46), (tuple(c - V((0.06, 0, 0))), 0.46, 0.46)], sides=10, mat=hide, up=(0, 0, 1))
+    tube(bm, [(tuple(c - V((0.06, 0, 0))), 0.12, 0.12), (tuple(c - V((0.14, 0, 0))), 0.0, 0.0)], sides=6, mat=iron, up=(0, 0, 1))
+
+
+def orc_palisade(bm):
+    """Úsek orčí palisády (3,2 m): 7 osekaných kůlů s opálenými hroty, dvě vázané příčky vzadu, provazy, kly na dvou kůlech.
+    Předek (líc) k -Y. Počátek = střed spodku."""
+    wood, char, rope, bone, dark = C("6A4A2C"), C("2A1E16"), C("8A7350"), C("D8CFB4"), C("4A3420")
+    rnd = random.Random(21)
+    xs = [-1.4 + k * 0.47 for k in range(7)]
+    for k, x in enumerate(xs):
+        h = rnd.uniform(3.2, 3.9)
+        r = rnd.uniform(0.17, 0.21)
+        lean = rnd.uniform(-0.05, 0.05)
+        tube(bm, [((x, 0, -0.3), r, r), ((x + lean * 0.5, 0, h * 0.5), r * 0.97, r * 0.97), ((x + lean, 0, h - 0.45), r * 0.92, r * 0.92)], sides=6, mat=wood)
+        tube(bm, [((x + lean, 0, h - 0.45), r * 0.92, r * 0.92), ((x + lean, 0, h - 0.2), r * 0.6, r * 0.6), ((x + lean, 0, h), 0.0, 0.0)], sides=6, mat=char)
+        for z in (1.0, 2.4):
+            vt(bm, [(z - 0.05, r + 0.015), (z + 0.05, r + 0.015)], rope, sides=6, x=x, y=0.0)
+        if k in (1, 5):   # kly zaražené do kůlu
+            tube(bm, [((x - 0.1, -r, 2.75), 0.06, 0.06), ((x - 0.25, -r - 0.35, 3.05), 0.0, 0.0)], sides=4, mat=bone)
+            tube(bm, [((x + 0.1, -r, 2.75), 0.06, 0.06), ((x + 0.25, -r - 0.35, 3.05), 0.0, 0.0)], sides=4, mat=bone)
+    for z in (1.0, 2.4):
+        beam(bm, (-1.65, 0.24, z), (1.65, 0.24, z), 0.14, dark)
+
+
 BUILDINGS = {
     "house_a": house_a, "house_b": house_b, "village_gate": village_gate, "fence_rail": fence_rail,
     "soden_wall": soden_wall, "soden_gate": soden_gate, "soden_tower": soden_tower,
     "lair_menhir": lair_menhir, "lair_totem": lair_totem, "lair_bones": lair_bones, "lair_firepit": lair_firepit,
     "broken_seal": broken_seal,
+    "bush_a": bush(0), "bush_b": bush(1), "bush_dry": bush(2),
+    "tele_dais": tele_dais, "tele_stone": tele_stone, "tele_brazier": tele_brazier,
+    "orc_tent": orc_tent, "orc_totem": orc_totem, "spear_rack": spear_rack, "orc_palisade": orc_palisade,
 }
 
 PREVIEW_TINT = {"house_a": "8C2E24", "house_b": "404D61", "village_gate": "404D61", "fence_rail": "FFFFFF",
                 "soden_wall": "9E8F7A", "soden_gate": "33528C", "soden_tower": "C79A2E",
-                "lair_menhir": "6E6A64", "lair_totem": "FFFFFF", "lair_bones": "FFFFFF", "lair_firepit": "FFFFFF", "broken_seal": "FFFFFF"}
+                "lair_menhir": "6E6A64", "lair_totem": "FFFFFF", "lair_bones": "FFFFFF", "lair_firepit": "FFFFFF", "broken_seal": "FFFFFF",
+                "bush_a": "4E7A34", "bush_b": "5E8A3A", "bush_dry": "A08A48", "tele_dais": "FFFFFF", "tele_stone": "FFFFFF", "tele_brazier": "FFFFFF",
+                "orc_tent": "8A6A48", "orc_totem": "FFFFFF", "spear_rack": "FFFFFF", "orc_palisade": "FFFFFF"}
 
 
 def render(path):
     fw.clear()
     x = 0.0
     obs = []
+    sel = ONLY.split(",") if ONLY else None
     for mid, build in BUILDINGS.items():
+        if sel and mid not in sel:
+            continue
         MAT_ORDER.clear()
         ob = fw.make_object(mid, build)
         tint = fw.hexcol(PREVIEW_TINT[mid])

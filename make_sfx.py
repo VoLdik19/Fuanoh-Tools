@@ -279,6 +279,40 @@ def splash():        # v0.16.0: šplouchnutí při chůzi vodou – mokrý plesk
     drops = mix(bub(900, 0.09), bub(1300, 0.16), bub(1100, 0.24), bub(1600, 0.31))
     return reverb(mix(slap, wash, drops), room=0.15, wet=0.15)
 
+# --- v0.18.0 (U1, U9): zásahy podle cíle, kroky po dřevě, zvuky UI
+def thud(d, f, dec):
+    t = t_(d); return sweep(f, f * 0.55, d) * np.exp(-t / dec)
+@sfx
+def hit_flesh():     # zásah zvířete: tupý mokrý úder
+    d = 0.22; t = t_(d)
+    return mix(thud(d, 140, 0.05) * 0.9, lp(noise(d), 900) * np.exp(-t / 0.03) * 0.7, bp(noise(d), 1500, 3500) * np.exp(-t / 0.01) * 0.2)
+@sfx
+def hit_metal():     # zásah obrněného (ork, voják): kovové cinknutí + ráz
+    d = 0.4; t = t_(d)
+    ring = mix(bell(1250, 0.22, 0.9) * 0.35, bell(1870, 0.14, 0.6) * 0.2)
+    return mix(thud(d, 180, 0.04) * 0.6, bp(noise(d), 2000, 7000) * np.exp(-t / 0.012) * 0.5, ring)
+@sfx
+def hit_stone():     # zásah kamene / golema: tvrdé klepnutí a drť
+    d = 0.35; t = t_(d)
+    grit = mix(*[at(bp(noise(0.03), 1800, 6000) * np.exp(-t_(0.03) / 0.006) * 0.25, k * 0.03 + 0.02, d) for k in range(5)])
+    return mix(thud(d, 110, 0.05) * 0.8, bp(noise(d), 600, 3000) * np.exp(-t / 0.02) * 0.6, grit)
+@sfx
+def step_wood():     # krok po dřevěných prknech: dutý ťuk
+    d = 0.14; t = t_(d)
+    return mix(tone(190, d, (1, 0.5, 0.25)) * np.exp(-t / 0.025) * 0.5, step(1400, 0.25) * 0.6)
+@sfx
+def ui_click():      # klik na tlačítko: krátké dřevěné cvaknutí
+    d = 0.06; t = t_(d)
+    return mix(bp(noise(d), 1500, 5000) * np.exp(-t / 0.006) * 0.6, tone(900, d) * np.exp(-t / 0.012) * 0.3)
+@sfx
+def ui_close():      # zavření okna: měkké šustnutí dolů
+    d = 0.16; t = t_(d)
+    return bp(noise(d), 500, 2500) * np.sin(np.linspace(0, np.pi, len(t))) ** 2 * 0.5
+@sfx
+def banner():        # velký nápis (level, dovednost, kapitola): zvonivý akord
+    d = 1.2
+    return reverb(mix(bell(523, 1.0, 0.7) * 0.4, at(bell(659, 0.9, 0.6) * 0.35, 0.08), at(bell(784, 0.8, 0.6) * 0.35, 0.16), at(bell(1047, 0.7, 0.5) * 0.3, 0.24)), room=0.5, wet=0.35)
+
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     n = 0
