@@ -90,8 +90,8 @@ foreach ($t in $tests) {
         "perf" {
             $timedOut = Wait-Game @(Start-Game @("-perftest", "`"$dir`"", "-lang", "cs") $log) 240
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
-            $ok = $txt -and ($txt | Select-String -Pattern "MEAN" -Quiet)
-            $lines = $txt | Select-String -Pattern "Startup|MEAN|UI ms|QUALITY" | ForEach-Object { $_.Line }
+            $ok = $txt -and ($txt | Select-String -Pattern "MEAN" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "Startup|MEAN|UI ms|QUALITY|LAZY|REFLECT|BACKGROUND|Instancing" | ForEach-Object { $_.Line }
         }
         "perf_noopt" {
             # v0.15.0: stejný perf test s vypnutými novými optimalizacemi (srovnání ve stejném buildu)
