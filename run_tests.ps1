@@ -12,7 +12,7 @@ param(
 )
 
 if (-not (Test-Path $Build)) { Write-Host "Build nenalezen: $Build (zadej -Build)" -ForegroundColor Red; exit 1 }
-$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade") } else { @("balance", "feature", "quest_cs") }
+$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "anim", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade") } else { @("balance", "feature", "quest_cs") }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $results = @()
 
@@ -62,6 +62,12 @@ foreach ($t in $tests) {
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and ($txt | Select-String -Pattern "ALL QUEST CHECKS PASSED" -Quiet)
             $lines = $txt | Select-String -Pattern "FAIL|PASSED|Story finished" | Select-Object -First 6 | ForEach-Object { $_.Line }
+        }
+        "anim" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-animtest", "-lang", "cs") $log) 420
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|průniky" | Select-Object -First 8
         }
         "valley" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-valleytest", "-lang", "cs") $log) 240

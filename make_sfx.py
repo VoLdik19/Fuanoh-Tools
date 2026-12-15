@@ -270,6 +270,15 @@ def player_die():    # porážka: klesající tón a dunění
     rumble = lp(noise(d), 200) * np.exp(-t / 0.5) * 0.5
     return reverb(mix(fall, rumble), room=0.6, wet=0.4)
 
+@sfx
+def splash():        # v0.16.0: šplouchnutí při chůzi vodou – mokrý plesk, bublinky a dozvuk kapek
+    d = 0.45; t = t_(d)
+    slap = bp(noise(d), 300, 2600) * np.exp(-t / 0.035) * 0.8
+    wash = bp(noise(d), 900, 5000) * np.exp(-t / 0.12) * 0.35
+    def bub(f, s): tt = t_(0.05); return at(np.sin(2 * np.pi * np.cumsum(np.linspace(f, f * 1.6, len(tt))) / SR) * np.exp(-tt / 0.015) * 0.18, s, d)
+    drops = mix(bub(900, 0.09), bub(1300, 0.16), bub(1100, 0.24), bub(1600, 0.31))
+    return reverb(mix(slap, wash, drops), room=0.15, wet=0.15)
+
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     n = 0
