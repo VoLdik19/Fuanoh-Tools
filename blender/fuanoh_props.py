@@ -233,6 +233,76 @@ def anvil(bm):
     box(bm, (-0.05, 0.07, 0.85), (0.07, 0.05, 0.06), dark)
 
 
+def forge(bm):
+    """v0.21.0 (G2): výheň kováře – zděné ohniště (2 × 1,4 m), lem kolem uhlíků, zadní zeď s digestoří a komínem,
+    měch na boku a nářadí na zdi. Žhnoucí uhlíky dává hra (stejné jako dřív), model má jen tmavé lože.
+    Předek (k -Y) míří ke kováři, zeď s komínem je vzadu (+Y)."""
+    rnd = random.Random(21)
+    stones = [C("6E6A64"), C("625E58"), C("77716A"), C("5A5650")]
+    dark, coal, soot = C("4A4642"), C("2A2522"), C("3A3532")
+    wood, leather, iron = C("6A4A2C"), C("5A3826"), C("3A3A3E")
+    # jádro (vyplní spáry mezi kameny)
+    box(bm, (0, 0, 0.45), (1.92, 1.32, 0.9), dark)
+    # tři řady kamenů po obvodu, každá řada posunutá o půl kamene
+    for row in range(3):
+        z0, h = row * 0.3, 0.29
+        off = 0.25 if row % 2 else 0.0
+        for side, (L, axis, fixed) in enumerate(((2.0, "x", -0.7), (2.0, "x", 0.7), (1.4, "y", -1.0), (1.4, "y", 1.0))):
+            n = 4 if axis == "x" else 3
+            seg = L / n
+            for k in range(n + (1 if off else 0)):
+                a0 = -L / 2 + k * seg - (seg * off * 2 if off else 0)
+                a1 = a0 + seg
+                a0, a1 = max(a0, -L / 2), min(a1, L / 2)
+                if a1 - a0 < 0.08:
+                    continue
+                c = (a0 + a1) / 2
+                ln = (a1 - a0) - 0.025
+                d = 0.16 + rnd.uniform(-0.01, 0.02)
+                hz = h - rnd.uniform(0.0, 0.02)
+                m = stones[rnd.randrange(len(stones))]
+                if axis == "x":
+                    box(bm, (c, fixed + (0.08 if fixed > 0 else -0.08) * 0.0, z0 + h / 2), (ln, d, hz), m)
+                else:
+                    box(bm, (fixed, c, z0 + h / 2), (d, ln, hz), m)
+    # lem kolem lože s uhlíky (uhlíky 1,4 × 0,9 uprostřed, z 0,9 – 1,1)
+    box(bm, (0, -0.575, 1.0), (2.06, 0.26, 0.22), dark)
+    box(bm, (0, 0.575, 1.0), (2.06, 0.26, 0.22), dark)
+    box(bm, (-0.85, 0, 1.0), (0.36, 0.9, 0.22), dark)
+    box(bm, (0.85, 0, 1.0), (0.36, 0.9, 0.22), dark)
+    box(bm, (0, -0.6, 1.13), (2.12, 0.22, 0.05), stones[2])   # přední hrana – kámen přes okraj
+    box(bm, (0, 0, 0.93), (1.42, 0.92, 0.06), coal)             # lože pod uhlíky
+    for k in range(9):                                          # pár hrud uhlí na lemu
+        x = rnd.choice((-1, 1)) * rnd.uniform(0.72, 0.95)
+        y = rnd.uniform(-0.4, 0.4)
+        box(bm, (x, y, 1.13), (rnd.uniform(0.05, 0.09), rnd.uniform(0.05, 0.09), 0.04), coal)
+    # zadní zeď, boční líce a digestoř nad ohništěm
+    box(bm, (0, 0.6, 1.5), (2.06, 0.22, 0.8), stones[1])
+    for sx in (-1, 1):
+        box(bm, (sx * 0.93, 0.36, 1.5), (0.2, 0.5, 0.8), stones[0])
+    hood = [(-1.04, -0.28, 1.9), (1.04, -0.28, 1.9), (1.04, 0.71, 1.9), (-1.04, 0.71, 1.9),
+            (-0.36, 0.26, 2.58), (0.36, 0.26, 2.58), (0.36, 0.71, 2.58), (-0.36, 0.71, 2.58)]
+    hv = [bm.verts.new(V(p)) for p in hood]
+    for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        bm.faces.new([hv[i] for i in q]).material_index = soot
+    box(bm, (0, 0.215, 1.93), (2.14, 1.03, 0.07), dark)            # římsa pod digestoří
+    box(bm, (0, 0.48, 2.98), (0.62, 0.48, 0.8), stones[3])         # komín
+    box(bm, (0, 0.48, 3.42), (0.76, 0.62, 0.08), dark)
+    box(bm, (0, 0.48, 3.5), (0.46, 0.36, 0.1), soot)
+    # nářadí na zadní zdi: kleště a pohrabáč
+    for x, l in ((-0.45, 0.42), (0.4, 0.5)):
+        box(bm, (x, 0.475, 1.62), (0.03, 0.025, l), iron)
+        box(bm, (x, 0.47, 1.62 + l / 2 + 0.03), (0.05, 0.03, 0.05), iron)
+    box(bm, (-0.42, 0.47, 1.4), (0.1, 0.025, 0.03), iron)
+    # měch na kamenném podstavci po levé straně, hubice míří do ohniště
+    box(bm, (-1.32, 0, 0.22), (0.5, 0.5, 0.44), stones[2])
+    box(bm, (-1.32, 0, 0.47), (0.58, 0.34, 0.04), wood)            # spodní deska
+    tube(bm, [((-1.6, 0, 0.56), 0.16, 0.09), ((-1.36, 0, 0.58), 0.17, 0.1), ((-1.1, 0, 0.56), 0.08, 0.05)], sides=8, mat=leather, up=(0, 0, 1))
+    box(bm, (-1.36, 0, 0.67), (0.52, 0.3, 0.035), wood)            # horní deska
+    box(bm, (-1.68, 0, 0.67), (0.14, 0.05, 0.03), wood)            # rukojeť
+    tube(bm, [((-1.08, 0, 0.56), 0.035, 0.035), ((-0.98, 0, 0.6), 0.025, 0.025)], sides=6, mat=iron, up=(0, 0, 1))
+
+
 def hay_bale(bm):
     straw, dark = C("D9B95A"), C("B8963E")
     for i, (cy, h) in enumerate(((-0.35, 0.0), (0.35, 0.0))):
@@ -629,7 +699,7 @@ PROPS = {
     "tree_dead_a": dead_tree(0), "tree_dead_b": dead_tree(1),
     "rock_a": rock(0), "rock_b": rock(1), "rock_spire": rock(2),
     "pillar_a": pillar(0), "pillar_b": pillar(1),
-    "anvil": anvil, "hay_bale": hay_bale, "barrel": barrel, "crate": crate, "sack": sack, "wall_torch": wall_torch,
+    "anvil": anvil, "forge": forge, "hay_bale": hay_bale, "barrel": barrel, "crate": crate, "sack": sack, "wall_torch": wall_torch,
 }
 
 ITEMS = {
