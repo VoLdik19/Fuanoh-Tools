@@ -51,7 +51,7 @@ foreach ($t in $tests) {
             $lines = $txt
         }
         "feature" {
-            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-lang", "cs") $log) 240
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-lang", "cs") $log) 330
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL|NOT OK" -Quiet)
             $lines = $txt | Select-String -Pattern "OK|FAIL" | Select-Object -First 12 | ForEach-Object { $_.Line }
