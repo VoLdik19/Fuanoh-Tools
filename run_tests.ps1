@@ -8,7 +8,8 @@ param(
     [switch]$full,
     [string]$Build = (Join-Path $PSScriptRoot "..\Build\Fuanoh.exe"),
     [string[]]$Only = @(),
-    [string]$Out = (Join-Path $env:TEMP "fuanoh_tests")
+    [string]$Out = (Join-Path $env:TEMP "fuanoh_tests"),
+    [string]$Mobs = ""      # test "mob": jen vybraná monstra (id oddělená čárkou)
 )
 
 if (-not (Test-Path $Build)) { Write-Host "Build nenalezen: $Build (zadej -Build)" -ForegroundColor Red; exit 1 }
@@ -86,6 +87,13 @@ foreach ($t in $tests) {
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
             $ok = [bool]$txt -and (Get-ChildItem $dir -Filter *.png).Count -ge 5
             $lines = @($txt) + ("snímků: " + (Get-ChildItem $dir -Filter *.png).Count)
+        }
+        "mob" {
+            $extra = @(); if ($Mobs) { $extra = @("-mobs", $Mobs) }
+            $timedOut = Wait-Game @(Start-Game (@("-featuretest", "`"$dir`"", "-mobtest", "-lang", "cs") + $extra) $log) 400
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = [bool]($txt -match "MOBTEST OK")
+            $lines = @($txt | Select-Object -Last 3) + ("listů: " + (Get-ChildItem $dir -Filter mobs_*.png).Count)
         }
         "perf" {
             $timedOut = Wait-Game @(Start-Game @("-perftest", "`"$dir`"", "-lang", "cs") $log) 240

@@ -56,13 +56,14 @@ def helmet(o):
                 y = -0.1 + k * 0.035
                 tube(bm, [((0, y, 0.2 - abs(y) * 0.4), 0.018, 0.012), ((0, y + 0.02, 0.33 - abs(y) * 0.5), 0.014, 0.01), ((0, y + 0.06, 0.37 - abs(y) * 0.6), 0, 0)],
                      sides=4, mat=M(o["plume"]))
-        if kind == "horned":  # rohy a obličejová maska
+        if kind == "horned":  # rohy
             for s in (-1, 1):
                 tube(bm, [((s * 0.12, 0, 0.12), 0.035, 0.035), ((s * 0.2, 0, 0.17), 0.028, 0.028), ((s * 0.25, 0, 0.27), 0.018, 0.018), ((s * 0.23, 0, 0.36), 0, 0)],
                      sides=6, mat=M(o["horns"]))
-            slab(bm, [(-0.11, -0.13), (0.11, -0.13), (0.13, 0.04), (0.04, 0.06), (0, 0.0), (-0.04, 0.06), (-0.13, 0.04)], 0.02, dark, y=-R * 1.0)
+            # v0.23.0: bez obličejové masky (čistě přilba) – jen čelní kování se zářícím kamenem nad okrajem
             for s in (-1, 1):
-                gem(bm, (s * 0.05, -R * 1.07, -0.03), 0.018, M(o["eyes"], glow=True))
+                tube(bm, [((s * 0.03, -R * 1.02, 0.03), 0.012, 0.012), ((s * 0.09, -R * 0.93, 0.1), 0.01, 0.01)], sides=4, mat=dark)
+            gem(bm, (0, -R * 1.04, 0.05), 0.02, M(o["eyes"], glow=True))
             vt(bm, [(0.2, 0.04), (0.26, 0.0)], M(GOLD), sides=6)
     return build
 

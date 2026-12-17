@@ -17,3 +17,7 @@ blender/previews/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Mezivýstupy FBX z návrhových skriptů (do hry jdou přes --game) – dají se kdykoli vygenerovat znovu
+blender/chars/out*/
+blender/mobs/out/

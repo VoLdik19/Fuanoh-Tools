@@ -580,6 +580,8 @@ def main():
     os.makedirs(OUT_FBX, exist_ok=True)
     os.makedirs(OUT_PREV, exist_ok=True)
     ids = [ONLY] if ONLY else list(OUTFITS)
+    # v0.22.0: hráči mají nové modely z Tools/blender/chars/variant_b.py (--game) – staré se už nepřepisují
+    ids = [i for i in ids if not i.startswith("player_") or "--old-players" in sys.argv]
     for mid in ids:
         clear()
         human(OUTFITS[mid])
