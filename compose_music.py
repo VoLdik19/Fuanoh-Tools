@@ -211,6 +211,7 @@ SCALES = {
     "egyptian": [0, 2, 5, 7, 10],
     "hirajoshi": [0, 2, 3, 7, 8],      # tajemná japonská pentatonika
     "phrygian_pent": [0, 1, 5, 7, 8],  # temná, orientální
+    "hijaz": [0, 1, 4, 5, 7, 8, 10],   # v0.24.0 Kaleth: pouštní, „arabská“ stupnice
 }
 
 class Track:
@@ -430,6 +431,16 @@ TRACKS += [
     # Zapečetěný chrám: intenzivní rock – cval kytar, dvojkopák; boss ještě rychlejší s gongem
     Track("temple_rock", 191, 138, D, "phrygian_pent", 32, m_prog1, dict(leads=["guitar", "erhu"], arp=None, drums="rock_intense", gtr="gallop", gtr_gain=0.85, bass_pattern=[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], reverb=0.18, pad_gain=0.5, gong=True)),
     Track("temple_boss", 193, 156, C, "phrygian_pent", 32, m_prog2, dict(leads=["guitar", "guitar", "erhu"], arp=None, drums="rock_intense", gtr="gallop", gtr_gain=1.0, bass_pattern=[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], reverb=0.16, pad_gain=0.6, gong=True, lead_gain=1.15)),
+]
+
+# ---------------- v0.24.0: Přístav Kaleth ----------------
+TRACKS += [
+    # přístav: živý trh – drnkání a flétna na stupnici hidžáz, lehké bubínky
+    Track("kaleth_harbour", 211, 94, D, "hijaz", 32, M_prog1, dict(leads=["pluck", "flute"], arp="eighth", drums="village", bass_pattern=[0, 1.5, 2], reverb=0.3, arp_gain=0.55)),
+    # duny: táhlý dron a erhu, horký vítr
+    Track("kaleth_dunes", 223, 70, E, "hijaz", 32, m_prog1, dict(leads=["erhu", "flute"], arp="quarter", drums="sparse", drone=True, calm="long", bass_pattern=[0], reverb=0.42, pad_gain=1.1, arp_gain=0.45)),
+    # písečný kolos: těžký rock s gongem
+    Track("kaleth_colossus", 227, 128, D, "hijaz", 32, m_prog2, dict(leads=["guitar", "erhu"], arp=None, drums="rock_intense", gtr="chug", gtr_gain=0.9, bass_pattern=[0, 0.5, 1.5, 2, 3, 3.5], reverb=0.2, pad_gain=0.55, gong=True)),
 ]
 
 only = sys.argv[2:] if len(sys.argv) > 2 else None

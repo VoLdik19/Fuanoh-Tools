@@ -31,6 +31,14 @@ NPCS = {
     "npc_soden_merchant": dict(fem=1, hair="long", hcol="1A1411", outfit="dress", prev=(0.6, 0.45, 0.55)),
     "npc_soden_guard": dict(fem=0, hair="short", hcol="2A1A12", outfit="armor", cape=True, prev=(0.2, 0.28, 0.5)),
     "npc_soden_resident": dict(fem=0, hair="short", hcol="3A2618", beard="short", outfit="tunic", prev=(0.6, 0.55, 0.35)),
+    # v0.24.0: Přístav Kaleth – opálená kůže, turbany a šátky, rybář, horník a mistr arény
+    "npc_fisherman": dict(fem=0, hair="short", hcol="8A8580", beard="long", outfit="tunic", vest=True, hat="fisher", skin="C08A62", prev=(0.35, 0.5, 0.6)),
+    "npc_miner": dict(fem=0, hair="bald", hcol="2A1A12", beard="short", outfit="tunic", apron=True, hat="miner", skin="B88460", prev=(0.5, 0.42, 0.3)),
+    "npc_arena_master": dict(fem=0, hair="bald", hcol="1A1411", beard="short", outfit="armor", cape=True, skin="A87250", prev=(0.6, 0.15, 0.12)),
+    "npc_kaleth_trader": dict(fem=0, hair="bald", hcol="1A1411", beard="short", outfit="robe", hat="turban", skin="B88460", prev=(0.25, 0.4, 0.6)),
+    "npc_kaleth_merchant": dict(fem=1, hair="long", hcol="1A1411", outfit="dress", hat="scarf", skin="C89470", prev=(0.6, 0.3, 0.45)),
+    "npc_kaleth_smith": dict(fem=0, hair="bald", beard="long", hcol="2A2420", outfit="apron", hat="headband", skin="A87250", prev=(0.45, 0.3, 0.2)),
+    "npc_kaleth_guard": dict(fem=0, hair="bald", hcol="1A1411", beard="short", outfit="armor", cape=True, hat="turban", skin="B88460", prev=(0.7, 0.6, 0.35)),
 }
 
 
@@ -40,7 +48,7 @@ def build_npc(mid, o):
     B = vb.body_table(fem)
     H = vb.head_table(fem)
     armor, armd = M("Armor"), M("ArmorDark")
-    skin = C("F0B898" if fem else "E0A888")
+    skin = C(o.get("skin", "F0B898" if fem else "E0A888"))
     hair = C(o["hcol"])
     outfit = o["outfit"]
     ex = {}
@@ -158,6 +166,26 @@ def build_npc(mid, o):
             top = H.rows[-1]["z"]
             tube(bm, [(V((0, 0.01, 1.73)), 0.3, 0.3), (V((0, 0.01, 1.76)), 0.22, 0.22), (V((0, 0.01, top + 0.09)), 0.05, 0.05), (V((0, 0.01, top + 0.11)), 0, 0)], 24, C("D8BC70"))
             tube(bm, [(V((0, 0.01, 1.76)), 0.205, 0.205), (V((0, 0.01, 1.8)), 0.17, 0.17)], 24, C("8A3A2A"), cap0=False, cap1=False)
+        elif hat == "fisher":   # široký slaměný klobouk rybáře se šňůrkou
+            top = H.rows[-1]["z"]
+            tube(bm, [(V((0, 0.01, 1.7)), 0.38, 0.38), (V((0, 0.01, 1.73)), 0.36, 0.36), (V((0, 0.01, 1.76)), 0.2, 0.2), (V((0, 0.01, top + 0.06)), 0.16, 0.16), (V((0, 0.01, top + 0.08)), 0, 0)], 24, C("D8BC70"))
+            tube(bm, [(V((0, 0.01, 1.765)), 0.19, 0.19), (V((0, 0.01, 1.8)), 0.175, 0.175)], 24, C("3A5A7A"), cap0=False, cap1=False)
+        elif hat == "miner":    # kožená přilba s lampičkou
+            top = H.rows[-1]["z"]
+            tube(bm, [(V((0, 0.012, 1.66)), 0.172, 0.172), (V((0, 0.012, 1.69)), 0.182, 0.182), (V((0, 0.012, 1.8)), 0.17, 0.17), (V((0, 0.012, top + 0.05)), 0.1, 0.1), (V((0, 0.012, top + 0.07)), 0, 0)], 18, C("5A4030"))
+            tube(bm, [(V((0, -0.16, 1.76)), 0.03, 0.03), (V((0, -0.2, 1.76)), 0.035, 0.035)], 8, C(IRON), ref=V((0, 0, 1)))
+            ellipsoid(bm, V((0, -0.205, 1.76)), (0.025, 0.012, 0.025), G("FFD070"), 8, 4)
+        elif hat == "turban":   # turban: navinuté pruhy látky a drahokam vpředu
+            for k, (z, r) in enumerate(((1.64, 0.168), (1.7, 0.182), (1.76, 0.182), (1.82, 0.165), (1.87, 0.13))):
+                tube(bm, [(V((0, 0.012 + 0.004 * (k % 2), z - 0.03)), r, r * 1.02), (V((0, 0.012 + 0.004 * (k % 2), z + 0.03)), r * 0.98, r)], 16, armor if k % 2 == 0 else armd)
+            ellipsoid(bm, V((0, 0.012, 1.9)), (0.11, 0.11, 0.05), armor, 12, 6)
+            ellipsoid(bm, V((0, -0.172, 1.74)), (0.024, 0.014, 0.03), C("40A0C0"), 8, 4)
+        elif hat == "scarf":    # šátek přes vlasy a ramena
+            HH = scaled(H, 1.12, 1.12)
+            surface_panel(bm, HH, [1.46, 1.52, 1.58, 1.64, 1.7, 1.76, 1.82, 1.86], 0.9, 2 * math.pi - 0.9, 0.02, 0.01, armd, n=22, edge=C(GOLD))
+            surface_panel(bm, HH, [1.74, 1.8, 1.85, 1.87], -0.9, 0.9, 0.02, 0.01, armd, n=10, edge=C(GOLD))
+        elif hat == "headband":
+            surface_panel(bm, H, [1.68, 1.72], 0, 2 * math.pi, 0.02, 0.01, C("A82A20"), n=28)
         elif hat == "hood":
             HH = scaled(H, 1.14, 1.14)
             surface_panel(bm, HH, [1.44, 1.5, 1.56, 1.62, 1.68, 1.74, 1.8, 1.84], 0.85, 2 * math.pi - 0.85, 0.02, 0.01, armor, n=22, edge=C(GOLD))

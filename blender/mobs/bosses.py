@@ -313,9 +313,67 @@ def temple_boss(v):
         deco(d)
 
 
+def sand_colossus(v):
+    """v0.24.0: světový boss Přístavu Kaleth – písečný kolos (tělo golema z pískovce)."""
+    L.PREVIEW["Fur"] = {"A": (0.78, 0.64, 0.42), "B": (0.7, 0.56, 0.38), "C": (0.66, 0.54, 0.36)}[v]
+    bs.golem({"A": "40D8E8", "B": "FFB040", "C": "FFE070"}[v])
+    H = V((0, -0.14, 2.15))
+    if v == "A":   # pouštní faraon: pruhovaný šátek nemes, zlatý límec, z pěstí se sype písek
+        def d(bm):
+            for k in range(11):
+                a = math.pi * 0.42 + k * math.pi * 1.16 / 10     # 0 = obličej (-Y), π = týl – předek zůstává volný
+                c, sn = math.sin(a), -math.cos(a)
+                p0 = H + V((c * 0.25, sn * 0.23 - 0.02, 0.4))
+                p1 = H + V((c * 0.34, sn * 0.3, 0.05))
+                p2 = H + V((c * 0.44, sn * 0.34 + 0.06, -0.3))
+                tube(bm, [(p0, 0.07, 0.03), (p1, 0.09, 0.03), (p2, 0.1, 0.03)], 4, C("D8A830") if k % 2 else C("2A5A9A"), ref=V((0, 0, 1)))
+            tube(bm, [(H + V((0, 0.0, 0.42)), 0.3, 0.28), (H + V((0, 0.0, 0.5)), 0.24, 0.22), (H + V((0, 0.02, 0.56)), 0.0, 0.0)], 12, C("D8A830"))
+            ellipsoid(bm, H + V((0, -0.29, 0.44)), (0.05, 0.03, 0.08), G("40D8E8"), 8, 5)
+            for k in range(14):
+                a = k * 2 * math.pi / 14
+                ellipsoid(bm, V((math.cos(a) * 0.62, math.sin(a) * 0.42 - 0.06, 1.98)), (0.1, 0.08, 0.05), C("D8A830") if k % 2 else C("2A5A9A"), 8, 4)
+            ellipsoid(bm, V((0, -0.52, 1.9)), (0.14, 0.05, 0.11), C("D8A830"), 10, 6)
+            for s in (-1, 1):
+                for k in range(5):
+                    p = V((s * 0.79 + (k - 2) * 0.03, -0.15 + (k % 2) * 0.05, 0.62))
+                    tube(bm, [(p, 0.025, 0.025), (p + V((0.01 * k - 0.02, 0.0, -0.45 - (k % 3) * 0.12)), 0.0, 0.0)], 4, C("E0C890"))
+        deco(d)
+    elif v == "B":  # zasypaný strážce: písečné duny na ramenou a zádech, zlaté obruče, rozbitý sluneční kotouč
+        def d(bm):
+            for (x, y, z, rx, rz, sd) in [(-0.6, 0.1, 2.05, 0.32, 0.12, 1), (0.6, 0.1, 2.05, 0.32, 0.12, 2), (0, 0.42, 1.8, 0.5, 0.22, 3), (0.2, 0.45, 1.45, 0.3, 0.15, 4)]:
+                bs.rock(bm, V((x, y, z)), (rx, rx * 0.8, rz), C("E0C690"), seed=sd, n=7)
+            for s in (-1, 1):
+                for z in (1.6, 1.25):
+                    tube(bm, [(V((s * 0.79, -0.05, z - 0.04)), 0.25, 0.24), (V((s * 0.79, -0.05, z + 0.04)), 0.25, 0.24)], 10, C("C89830"), cap0=False, cap1=False)
+            for k in range(9):
+                a = math.pi * (0.1 + 0.8 * k / 8)
+                p = H + V((math.cos(a) * 0.5, 0.2, 0.2 + math.sin(a) * 0.5))
+                tube(bm, [(H + V((math.cos(a) * 0.2, 0.2, 0.2 + math.sin(a) * 0.2)), 0.04, 0.02), (p, 0.06, 0.02), (p + V((math.cos(a) * 0.12, 0, math.sin(a) * 0.12)), 0.0, 0.0)], 4, C("D8A830"), ref=V((0, 1, 0)))
+            tube(bm, [(H + V((0, 0.19, 0.2)), 0.22, 0.22), (H + V((0, 0.23, 0.2)), 0.22, 0.22)], 16, G("FFB040"), ref=V((0, 1, 0)))
+        deco(d)
+    else:           # písečná bouře: prstence víření kolem trupu, prachové hroty na ramenou
+        def d(bm):
+            for k, (z, tilt, r) in enumerate(((1.35, 0.18, 0.95), (1.75, -0.22, 1.05), (2.15, 0.12, 0.85))):
+                n = 18
+                for i in range(n):
+                    if i % 6 == 5:
+                        continue
+                    a0, a1 = i * 2 * math.pi / n, (i + 1) * 2 * math.pi / n
+                    def P(a):
+                        return V((math.cos(a) * r, math.sin(a) * r * 0.85, z + math.sin(a) * tilt * r))
+                    tube(bm, [(P(a0), 0.05, 0.03), (P(a1), 0.05, 0.03)], 4, C("D8BE8E") if i % 2 else C("C8A878"))
+            for s in (-1, 1):
+                for k in range(4):
+                    b = V((s * (0.55 + k * 0.08), 0.05 + k * 0.05, 2.05))
+                    tube(bm, [(b, 0.07, 0.07), (b + V((s * 0.18, 0.12, 0.35 - k * 0.05)), 0.0, 0.0)], 5, C("B89868"))
+            flames(bm, (0, -0.1, 2.62), "FFE070", n=5, r=0.1, h=0.18)
+        deco(d)
+
+
 BOSSES = {"boss_orc_warlord": (orc_warlord, (0.25, 0.08, 0.05)), "boss_bestial_captain": (bestial_captain, (0.3, 0.12, 0.1)),
           "boss_nevreth": (nevreth_lord, (0.22, 0.18, 0.28)), "boss_mine": (mine_lord, (0.3, 0.2, 0.22)),
-          "boss_wolf_king": (wolf_king, None), "boss_rock_ape": (rock_ape, None), "boss_temple": (temple_boss, None)}
+          "boss_wolf_king": (wolf_king, None), "boss_rock_ape": (rock_ape, None), "boss_temple": (temple_boss, None),
+          "boss_sand_colossus": (sand_colossus, None)}
 
 
 def render_beast(name):
@@ -325,8 +383,11 @@ def render_beast(name):
 
 
 CHOSEN = {"boss_orc_warlord": "A", "boss_bestial_captain": "B", "boss_nevreth": "A", "boss_mine": "B",
-          "boss_wolf_king": "A", "boss_rock_ape": "A", "boss_temple": "A"}   # v0.23.1: výběr uživatele
-GAME_PATH = {"boss_wolf_king": ("Animals", "boss_wolf_king"), "boss_rock_ape": ("Animals", "boss_rock_ape"), "boss_temple": ("Animals", "temple_boss")}
+          "boss_wolf_king": "A", "boss_rock_ape": "A", "boss_temple": "A",
+          "boss_sand_colossus": "A"}   # v0.23.1: výběr uživatele; v0.24.0 písečný kolos zatím A (návrh), čeká na výběr
+
+GAME_PATH = {"boss_wolf_king": ("Animals", "boss_wolf_king"), "boss_rock_ape": ("Animals", "boss_rock_ape"), "boss_temple": ("Animals", "temple_boss"),
+             "boss_sand_colossus": ("Animals", "boss_sand_colossus")}
 TARGETS = (("Head", "Torso"), ("Head", "Neck", "Body"), ("Head", "Body"))
 
 

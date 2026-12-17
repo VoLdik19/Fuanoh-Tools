@@ -76,6 +76,18 @@ foreach ($t in $tests) {
             $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-Object -First 6
         }
+        "kaleth" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-kalethtest", "-lang", "cs") $log) 300
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "Kaleth test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|Fish caught|Copper|Boss|NPCs" | Select-Object -First 12 | ForEach-Object { $_.Line }
+        }
+        "kaleth_quests" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-kalethquests", "-lang", "cs") $log) 300
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "Kaleth quest test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|skill lvl|Walked|Dry beach" | Select-Object -First 12 | ForEach-Object { $_.Line }
+        }
         "temple" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-templetest", "-lang", "cs") $log) 240
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue

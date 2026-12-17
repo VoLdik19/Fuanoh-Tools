@@ -575,10 +575,10 @@ def ape():
         part(name, Lg, leg)
 
 
-def golem():
+def golem(glow="FF6A20"):
     O = V((0, 0, 1.05))
     H = O + V((0, -0.14, 1.1))
-    G1 = "FF6A20"
+    G1 = glow
 
     def body(bm):
         # trup z velkých balvanů (pánev, břicho, hrudník) – mezi nimi tmavá „malta“ se žhnoucí září

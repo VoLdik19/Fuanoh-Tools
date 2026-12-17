@@ -27,13 +27,14 @@ Music and sound effects are synthesised from scratch as well. Change a number, r
 | Folder / file | What it does |
 |---|---|
 | `blender/chars/` | **Player characters** (4 classes × male/female). `chars_lib.py` is the shared modelling library, `variant_b.py` the models used in the game, `variant_c/d.py` earlier design variants, `walk_demo.py` renders walk poses for comparison |
-| `blender/mobs/` | **Monsters and NPCs.** `beasts.py` (dog, wolf, boar, bear, tiger, ape, golem), `humans.py` (10 faction soldiers), `npcs.py` (17 villagers), `bosses.py` (7 bosses), `boss_sheet.py` (preview sheets) |
+| `blender/mobs/` | **Monsters and NPCs.** `beasts.py` (dog, wolf, boar, bear, tiger, ape, golem), `humans.py` (10 faction soldiers), `npcs.py` (24 villagers), `bosses.py` (8 bosses), `boss_sheet.py` (preview sheets) |
 | `blender/fuanoh_weapons.py` | 40 weapons (swords, fans, bells, daggers, bows) plus inventory icons |
 | `blender/fuanoh_gear.py` | Helmets, shields, boots and bracelets plus icons |
 | `blender/fuanoh_armor.py` | Armour models for inventory icons |
 | `blender/fuanoh_stones.py` | The 13 Fuanoh stones (carved runes, glowing seams, chains) |
 | `blender/fuanoh_buildings.py` | Houses, gates, palisades, city walls, orc camps |
 | `blender/fuanoh_props.py` | Trees, rocks, barrels, forge and other props, item icons |
+| `blender/fuanoh_kaleth.py` | Kaleth harbour: market stall, desert houses, piers, boats, lighthouse, arena, mine props, ore veins, fishing rod, pickaxe, fish and ores with icons |
 | `blender/fuanoh_animals.py`, `fuanoh_humans.py` | Older animal / human models (the horse still comes from here) |
 | `blender/fuanoh_item_sheet.py` | Comparison sheet of all ground item models |
 | `compose_music.py` | Procedural composer: pentatonic melodies, additive synth instruments, seamless loops for every map |
