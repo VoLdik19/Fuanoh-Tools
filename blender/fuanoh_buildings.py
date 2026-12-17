@@ -148,6 +148,15 @@ def lantern(bm, x, y, z):
     vt(bm, [(z - 0.06, 0.09), (z + 0.08, 0.09)], G("FFC060"), sides=6, x=x, y=y)
 
 
+def chimney(bm, z_bottom, z_top, stone, dark):
+    """v0.25.0 (X7): kamenný komín na hřebeni (x = 0, kousek dozadu), hra z něj pouští kouř (VillageBuilder.ChimneyTop)."""
+    y = 0.6
+    h = z_top - z_bottom
+    box(bm, (0, y, z_bottom + h / 2), (0.72, 0.72, h), stone)
+    box(bm, (0, y, z_top + 0.06), (0.92, 0.92, 0.14), dark)          # římsa
+    box(bm, (0, y, z_top + 0.14), (0.5, 0.5, 0.04), C("1A1614"))    # tmavý otvor
+
+
 # ================================================================== DOMY
 def house_a(bm):
     """Reeka: přízemní dům s hrázděnými zdmi, dvěma okny vpředu, okny po stranách a střechou se zvednutými rohy."""
@@ -162,6 +171,7 @@ def house_a(bm):
         side_window(bm, sx * W / 2, 0, z0 + 1.7, 0.8, 0.6, sx, win, wood)
     window(bm, 0, D / 2, z0 + 1.7, 0.75, 0.65, 1, win, wood)
     roof(bm, 0, 0, z0 + h, W + 2.2, D + 2.2, 2.2, T("FFFFFF"), T("8C8C8C"))
+    chimney(bm, z0 + h, z0 + h + 2.2 + 0.8, stone, dark)
     lantern(bm, 0.95, -D / 2 - 0.25, z0 + 2.05)
     # sud u zdi
     vt(bm, [(0.0, 0.26), (0.35, 0.3), (0.7, 0.26)], C("7A5230"), sides=8, x=-W / 2 - 0.5, y=-D / 2 + 0.6)
@@ -188,6 +198,7 @@ def house_b(bm):
     # okapová stříška kolem domu a horní střecha
     roof(bm, 0, 0, z0 + h - 0.9, W + 1.6, D + 1.6, 0.25, T("FFFFFF"), T("8C8C8C"), thick=0.1, horns=False)
     roof(bm, 0, 0, z0 + h, W + 1.8, D + 1.8, 2.0, T("FFFFFF"), T("8C8C8C"))
+    chimney(bm, z0 + h, z0 + h + 2.0 + 0.8, stone, dark)
     lantern(bm, -1.0, -D / 2 - 1.1, z0 + 2.0)
     lantern(bm, 1.0, -D / 2 - 1.1, z0 + 2.0)
 

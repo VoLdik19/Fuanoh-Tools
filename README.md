@@ -32,8 +32,8 @@ Music and sound effects are synthesised from scratch as well. Change a number, r
 | `blender/fuanoh_gear.py` | Helmets, shields, boots and bracelets plus icons |
 | `blender/fuanoh_armor.py` | Armour models for inventory icons |
 | `blender/fuanoh_stones.py` | The 13 Fuanoh stones (carved runes, glowing seams, chains) |
-| `blender/fuanoh_buildings.py` | Houses, gates, palisades, city walls, orc camps |
-| `blender/fuanoh_props.py` | Trees, rocks, barrels, forge and other props, item icons |
+| `blender/fuanoh_buildings.py` | Houses (with chimneys for smoke), gates, palisades, city walls, orc camps |
+| `blender/fuanoh_props.py` | Trees, rocks, barrels, forge and other props, item models and icons (runes: change, power, focus, ancient) |
 | `blender/fuanoh_kaleth.py` | Kaleth harbour: market stall, desert houses, piers, boats, lighthouse, arena, mine props, ore veins, fishing rod, pickaxe, fish and ores with icons |
 | `blender/fuanoh_animals.py`, `fuanoh_humans.py` | Older animal / human models (the horse still comes from here) |
 | `blender/fuanoh_item_sheet.py` | Comparison sheet of all ground item models |

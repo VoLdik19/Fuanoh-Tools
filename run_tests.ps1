@@ -88,6 +88,18 @@ foreach ($t in $tests) {
             $ok = $txt -and ($txt | Select-String -Pattern "Kaleth quest test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-String -Pattern "FAIL|skill lvl|Walked|Dry beach" | Select-Object -First 12 | ForEach-Object { $_.Line }
         }
+        "v025" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v025test", "-lang", "cs") $log) 300
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "v025 test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|Weapon|Metin|Focus|life" | Select-Object -First 12 | ForEach-Object { $_.Line }
+        }
+        "v0251" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v0251test", "-lang", "cs") $log) 300
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "v0251 test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|Cues" | Select-Object -First 12 | ForEach-Object { $_.Line }
+        }
         "temple" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-templetest", "-lang", "cs") $log) 240
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue

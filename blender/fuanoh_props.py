@@ -584,6 +584,19 @@ def rune(col, kind=0):
             stroke(bm, (-0.055, yf, 0.18), (0.055, yf, 0.18), 0.011, glow)
             for a, b in (((0, 0.22), (0.035, 0.18)), ((0.035, 0.18), (0, 0.14)), ((0, 0.14), (-0.035, 0.18)), ((-0.035, 0.18), (0, 0.22))):
                 stroke(bm, (a[0], yf, a[1]), (b[0], yf, b[1]), 0.007, glow)
+        elif kind == 2:  # v0.25.0 zaostření: oko – kruh s tečkou a čtyřmi paprsky
+            ring_y(bm, 0.045, 0.008, (0, yf, 0.17), glow, n=18, sides=4)
+            gem(bm, (0, yf - 0.004, 0.17), 0.014, glow, axis=(0, -1, 0), sides=6)
+            for a, b in (((0, 0.225), (0, 0.255)), ((0, 0.115), (0, 0.085)), ((-0.055, 0.17), (-0.08, 0.17)), ((0.055, 0.17), (0.08, 0.17))):
+                stroke(bm, (a[0], yf, a[1]), (b[0], yf, b[1]), 0.008, glow)
+        elif kind == 3:  # v0.25.0 prastará runa: hvězda ze 3 čar a zlatý prstenec kolem kamene
+            for ang in (0, 60, 120):
+                r = math.radians(ang); dx, dz = math.sin(r) * 0.075, math.cos(r) * 0.075
+                stroke(bm, (-dx, yf, 0.17 - dz), (dx, yf, 0.17 + dz), 0.009, glow)
+            ring_y(bm, 0.03, 0.006, (0, yf, 0.17), glow, n=14, sides=4)
+            gold = C("D8B040")
+            pts = [((math.cos(2 * math.pi * i / 16) * 0.125, math.sin(2 * math.pi * i / 16) * 0.062, 0.11), 0.01, 0.01) for i in range(17)]
+            tube(bm, pts, sides=5, mat=gold, cap0=False, cap1=False)
         else:           # posílení: šíp nahoru s příčkami
             stroke(bm, (0, yf, 0.08), (0, yf, 0.25), 0.011, glow)
             stroke(bm, (0, yf, 0.25), (-0.05, yf, 0.2), 0.009, glow)
@@ -710,6 +723,7 @@ ITEMS = {
     "mat_wolf_claw": claw, "mat_boar_tusk": tusk, "mat_bear_gall": gall, "mat_black_ore": ore,
     "town_scroll": scroll("3A6AC8"), "blessing_scroll": scroll("D8B040"),
     "enchant_item": rune("5AC8FF"), "reinforce_item": rune("FF8A3A", 1),
+    "focus_rune": rune("FFD84A", 2), "ancient_rune": rune("FF5AD0", 3),
     "skill_book": book("2E5A9A"), "master_book": book("7A1E1E", gold=True), "precious_gem": precious_gem,
     "wood_necklace": necklace("8A5A2C", "C8E070"), "copper_necklace": necklace("C87A4A", "E06040"),
     "silver_necklace": necklace("C8CCD4", "70B8FF"), "gold_necklace": necklace("E0B840", "FF4A6A"),
