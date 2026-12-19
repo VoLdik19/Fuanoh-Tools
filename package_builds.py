@@ -9,6 +9,7 @@ import os, sys, time, zipfile
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 OUT = os.path.join(ROOT, "Release")
 SKIP_DIRS = ("_BurstDebugInformation_DoNotShip", "_BackUpThisFolder_ButDontShipItWithYourGame")
+SKIP_FILES = ("UnityCrashHandler64.exe",)   # v0.27.0 (O3): hlášení pádů Unity hra nepotřebuje (dstorage.dll ano – bez ní se nespustí)
 
 HOWTO = {
     "Windows": """FUANOH – Windows
@@ -54,6 +55,8 @@ def add_tree(z, src, arc_root, exec_names):
     for dp, dn, fn in os.walk(src):
         dn[:] = [d for d in dn if not d.endswith(SKIP_DIRS)]
         for f in fn:
+            if f in SKIP_FILES:
+                continue
             p = os.path.join(dp, f)
             arc = arc_root + "/" + os.path.relpath(p, src).replace(os.sep, "/")
             zi = zipfile.ZipInfo(arc, time.localtime(os.path.getmtime(p))[:6])
@@ -62,7 +65,7 @@ def add_tree(z, src, arc_root, exec_names):
             zi.external_attr = ((0o100755 if ex else 0o100644) & 0xFFFF) << 16
             zi.compress_type = zipfile.ZIP_DEFLATED
             with open(p, "rb") as fh:
-                z.writestr(zi, fh.read(), compresslevel=6)
+                z.writestr(zi, fh.read(), compresslevel=9)
 
 
 def text(z, name, s):
