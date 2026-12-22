@@ -17,6 +17,7 @@ Osa Z nahoru, předek k -Y, počátek = střed spodku (na zemi).
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector as V
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -698,11 +699,11 @@ def earrings(col, pend):
             hook = [((x + math.sin(math.pi * 1.6 * k / 10 - 0.3) * 0.035, 0, 0.2 + math.cos(math.pi * 1.6 * k / 10 - 0.3) * 0.035), 0.006, 0.006) for k in range(11)]
             tube(bm, hook, sides=5, mat=m, up=(0, 1, 0))
             ring_y(bm, 0.022, 0.006, (x, 0, 0.145), m, n=14, sides=5)
-            gem(bm, (x, 0, 0.118), 0.012, m2, axis=(0, 0, 1), sides=6)
-            tube(bm, [((x, 0, 0.11), 0.004, 0.004), ((x, 0, 0.09), 0.004, 0.004)], sides=4, mat=m)
+            gem(bm, (x, 0, 0.116), 0.012, m2, axis=(0, 0, 1), sides=6)
+            tube(bm, [((x, 0, 0.114), 0.004, 0.004), ((x, 0, 0.082), 0.004, 0.004)], sides=4, mat=m)
             tube(bm, [((x, 0, 0.088), 0.02, 0.02), ((x, 0, 0.078), 0.028, 0.028), ((x, 0, 0.03), 0.028, 0.028), ((x, 0, 0.018), 0.0, 0.0)], sides=8, mat=m, up=(0, -1, 0))
-            gem(bm, (x, -0.022, 0.055), 0.024, p, axis=(0, -1, 0), sides=8)
-            gem(bm, (x, 0.022, 0.055), 0.024, p, axis=(0, 1, 0), sides=8)
+            for q in (-1, 1):   # kámen zasazený do stěny pouzdra, ne přes jeho hrany
+                gem(bm, (x, q * 0.0262, 0.054), 0.0175, p, axis=(0, q, 0), sides=8)
     return build
 
 
@@ -714,6 +715,258 @@ PROPS = {
     "pillar_a": pillar(0), "pillar_b": pillar(1),
     "anvil": anvil, "forge": forge, "hay_bale": hay_bale, "barrel": barrel, "crate": crate, "sack": sack, "wall_torch": wall_torch,
 }
+
+
+# ================================================================== v0.29.0 LES ŠEPOTŮ
+def flare(bm, c, r0, r1, h, mat, rnd, sides=10, roots=7, rl=2.2, lean=(0, 0)):
+    """Kmen s kořenovými náběhy: r0 u země, r1 nahoře."""
+    c = V(c)
+    pts = []
+    for t, k in ((0, 1.5), (0.04, 1.18), (0.12, 1.0), (0.35, 0.86), (0.65, 0.74), (1, r1 / r0)):
+        o = V((lean[0] * t * h, lean[1] * t * h, t * h)) + V((math.sin(t * 5) * r0 * 0.12, math.cos(t * 4) * r0 * 0.1, 0))
+        pts.append((c + o, r0 * k, r0 * k))
+    fs = tube(bm, pts, sides=sides, mat=mat, up=(1, 0, 0))
+    for v in {v for f in fs for v in f.verts}:
+        v.co += V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)) * r0 * 0.07
+    for k in range(roots):
+        a = 2 * math.pi * k / roots + rnd.uniform(-0.2, 0.2)
+        d = V((math.cos(a), math.sin(a), 0))
+        s = V((-d.y, d.x, 0)) * rnd.uniform(-0.5, 0.5) * r0
+        L = r0 * rl * rnd.uniform(0.75, 1.15)
+        tube(bm, [(c + d * r0 * 0.7 + V((0, 0, r0 * 0.95)), r0 * 0.3, r0 * 0.36), (c + d * r0 * 1.25 + V((0, 0, r0 * 0.4)), r0 * 0.26, r0 * 0.3),
+                  (c + d * (r0 + L * 0.5) + s + V((0, 0, r0 * 0.12)), r0 * 0.17, r0 * 0.18), (c + d * (r0 + L) + s * 1.6 + V((0, 0, -r0 * 0.12)), 0, 0)], sides=6, mat=mat, up=(0, 0, 1))
+    return c + V((lean[0] * h, lean[1] * h, h))
+
+
+def crown(bm, c, r, rnd, n, tones, squash=0.62):
+    for k in range(n):
+        a = 2 * math.pi * k / n + rnd.uniform(-0.4, 0.4)
+        d = r * rnd.uniform(0.35, 0.8)
+        blob(bm, V(c) + V((math.cos(a) * d, math.sin(a) * d, rnd.uniform(-0.25, 0.25) * r)), r * rnd.uniform(0.42, 0.62), T(rnd.choice(tones)), sides=8, squash=squash, rnd=rnd, jit=0.12)
+    blob(bm, V(c) + V((0, 0, r * 0.28)), r * 0.62, T(tones[0]), sides=8, squash=squash, rnd=rnd, jit=0.12)
+    blob(bm, c, r * 0.6, T(tones[1]), sides=8, squash=squash, rnd=rnd, jit=0.12)   # střed drží chomáče pohromadě
+
+
+GREENS = ["FFFFFF", "E4EAE0", "D2DCCF"]
+
+
+def giant_tree(variant):
+    def build(bm):
+        rnd = random.Random(301 + variant)
+        bark = C("4A3A2A" if variant == 0 else "54483A")
+        h, r = (17, 1.5) if variant == 0 else (21, 1.2)
+        top = flare(bm, (0, 0, 0), r, r * 0.5, h, bark, rnd, roots=8, lean=(0.05, -0.03))
+        for k in range(5):
+            a = k * 1.32 + variant
+            z = h * (0.58 + 0.08 * k)
+            b = V((0.05 * z, -0.03 * z, z)); d = V((math.cos(a), math.sin(a), 0))
+            e = b + d * (5.2 - k * 0.5) + V((0, 0, 2.6))
+            tube(bm, [(b, r * 0.34, r * 0.34), (b + (e - b) * 0.5 + V((0, 0, -0.5)), r * 0.24, r * 0.24), (e, r * 0.08, r * 0.08)], sides=6, mat=bark, up=(0, 0, 1))
+            crown(bm, e + V((0, 0, 0.8)), 3.6 - 0.25 * k, rnd, 4, GREENS)
+        crown(bm, top + V((0, 0, 1.2)), 4.6, rnd, 6, GREENS)
+        for k in range(5):   # mech na náběhu kmene
+            a = k * 1.25 + 0.3
+            blob(bm, (math.cos(a) * r * 1.05, math.sin(a) * r * 1.05, r * (0.4 + 0.3 * (k % 3))), r * 0.42, C("5E7F38"), sides=6, squash=0.6, rnd=rnd, jit=0.15)
+    return build
+
+
+def sleeper(variant):
+    """Obyčejný sukovitý strom ve velikosti živého stromu – převlek spícího Živého stromu (a stovky neškodných kolem)."""
+    def build(bm):
+        rnd = random.Random(331 + variant)
+        bark = C("6B5036")
+        if variant == 0:
+            top = flare(bm, (0, 0, 0), 0.44, 0.3, 2.3, bark, rnd, roots=6, rl=1.3, lean=(0.05, 0.04))
+            for (a, l, z) in ((0.4, 1.3, 1.9), (2.4, 1.25, 2.1), (4.4, 1.1, 2.2), (5.6, 0.9, 2.3)):
+                b = V((0.1, 0.08, z)); e = b + V((math.cos(a) * l, math.sin(a) * l, 1.0))
+                tube(bm, [(b, 0.15, 0.15), (b + (e - b) * 0.5 + V((0, 0, -0.12)), 0.1, 0.1), (e, 0.04, 0.04)], sides=5, mat=bark, up=(0, 0, 1))
+                crown(bm, e + V((0, 0, 0.2)), 0.8, rnd, 3, GREENS, 0.75)
+            crown(bm, top + V((0, 0, 1.0)), 1.05, rnd, 4, GREENS, 0.75)
+            q = fw.hit(bm, (0.03, 0, 1.35))   # dutina po větvi, zapuštěná do kůry
+            tube(bm, [(q + V((0, 0.08, 0)), 0.13, 0.17), (q + V((0, -0.012, 0)), 0.12, 0.16), (q + V((0, -0.022, 0)), 0.095, 0.13)], sides=9, mat=C("241810"), up=(0, 0, 1))
+        else:              # ulomený pařez s výhonky
+            for k in range(6):   # kořenové náběhy plynule z kmene do země
+                a = 2 * math.pi * k / 6 + rnd.uniform(-0.15, 0.15); d = V((math.cos(a), math.sin(a), 0)); L = rnd.uniform(0.85, 1.1)
+                tube(bm, [(d * 0.27 + V((0, 0, 0.5)), 0.07, 0.09), (d * 0.37 + V((0, 0, 0.27)), 0.11, 0.12), (d * 0.55 + V((0, 0, 0.09)), 0.1, 0.09), (d * L + V((0, 0, -0.06)), 0.02, 0.02)], sides=7, mat=bark, up=(-d.y, d.x, 0))
+            n = 18   # roztřepený lom: jeden souvislý prstenec z kůry, uvnitř světlé dřevo
+            hs = [0.98 + (0.34 if k % 2 else 0.1) * rnd.uniform(0.6, 1.0) for k in range(n)]
+            rows = []
+            for r, f in ((0.5, lambda k: -0.05), (0.42, lambda k: 0.14), (0.365, lambda k: 0.5), (0.385, lambda k: hs[k]), (0.31, lambda k: hs[k] - 0.05), (0.29, lambda k: 0.94)):
+                rows.append([bm.verts.new((math.cos(2 * math.pi * k / n) * r + 0.02, math.sin(2 * math.pi * k / n) * r, f(k))) for k in range(n)])
+            wood = C("C8A878")
+            for a, b, m in ((rows[0], rows[1], bark), (rows[1], rows[2], bark), (rows[2], rows[3], bark), (rows[3], rows[4], wood), (rows[4], rows[5], wood)):
+                for k in range(n):
+                    bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])).material_index = m
+            bm.faces.new(rows[5]).material_index = wood
+            for a, z in ((0.9, 0.55), (3.9, 0.35)):   # mech na bocích
+                q = fw.hit(bm, (0, 0, z), (math.cos(a), math.sin(a), 0))
+                blob(bm, q - V((math.cos(a), math.sin(a), 0)) * 0.09, 0.16, C("5E7F38"), sides=8, squash=0.9, rnd=rnd, jit=0.1)
+    return build
+
+
+def shroom(bm, p, r, h, cap, glow, rnd, dots=True):
+    p = V(p); l = V((rnd.uniform(-0.12, 0.12), rnd.uniform(-0.12, 0.12), 0)) * h
+    q = p + l + V((0, 0, h))
+    tube(bm, [(p - V((0, 0, 0.08)), r * 0.26, r * 0.26), (p + l * 0.4 + V((0, 0, h * 0.4)), r * 0.17, r * 0.17), (q, r * 0.2, r * 0.2)], sides=7, mat=C("D8CCB0"), up=(1, 0, 0))
+    vt(bm, [(q.z - r * 0.06, r * 0.98), (q.z + r * 0.04, r * 1.04), (q.z + r * 0.3, r * 0.82), (q.z + r * 0.52, r * 0.4), (q.z + r * 0.58, 0)], C(cap), sides=11, x=q.x, y=q.y)
+    vt(bm, [(q.z - r * 0.07, r * 0.9), (q.z - r * 0.16, r * 0.24)], G(glow), sides=11, x=q.x, y=q.y)
+    if dots:
+        for k in range(5):
+            a = k * 1.256 + rnd.random()
+            blob(bm, (q.x + math.cos(a) * r * 0.66, q.y + math.sin(a) * r * 0.66, q.z + r * 0.36), r * 0.13, G(glow), sides=6, squash=0.5)
+
+
+def shrooms(variant):
+    def build(bm):
+        rnd = random.Random(351 + variant)
+        if variant == 0:     # trs malých
+            for (x, y, r, h) in ((0, 0, 0.3, 0.55), (0.42, 0.12, 0.2, 0.34), (-0.3, 0.28, 0.23, 0.42), (-0.2, -0.36, 0.17, 0.26), (0.28, -0.32, 0.13, 0.2)):
+                shroom(bm, (x, y, 0), r, h, "4A6AA8" if r > 0.18 else "6A8AD0", "6CF0FF", rnd)
+        elif variant == 1:   # vysoká a dvě menší
+            shroom(bm, (0, 0, 0), 1.0, 2.3, "7A4AA8", "9DFFE0", rnd)
+            shroom(bm, (0.95, 0.3, 0), 0.5, 1.1, "8A5AC0", "9DFFE0", rnd)
+            shroom(bm, (-0.6, 0.65, 0), 0.38, 0.75, "8A5AC0", "9DFFE0", rnd)
+        else:                # obří houba
+            shroom(bm, (0, 0, 0), 2.7, 5.4, "A8503A", "FFC878", rnd)
+            shroom(bm, (2.3, 0.6, 0), 1.1, 2.0, "B86A48", "FFC878", rnd)
+    return build
+
+
+def fern(bm):
+    rnd = random.Random(371)
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + rnd.uniform(-0.2, 0.2)
+        d = V((math.cos(a), math.sin(a), 0)); s = V((-d.y, d.x, 0))
+        L = rnd.uniform(0.7, 1.0)
+        pts = [d * L * t + V((0, 0, 0.62 * L * math.sin(t * 2.4))) for t in (0, 0.35, 0.7, 1.0)]
+        w = [0.03, 0.14, 0.12, 0.0]
+        m = T("FFFFFF") if k % 2 else T("DDE6D8")
+        L_ = [bm.verts.new(p + s * q) for p, q in zip(pts, w)]; R_ = [bm.verts.new(p - s * q) for p, q in zip(pts, w)]
+        M_ = [bm.verts.new(p + V((0, 0, 0.03))) for p in pts]; B_ = [bm.verts.new(p - V((0, 0, 0.02))) for p in pts]
+        for i in range(3):
+            for A, B in ((L_, M_), (M_, R_), (R_, B_), (B_, L_)):
+                bm.faces.new((A[i], A[i + 1], B[i + 1], B[i])).material_index = m
+
+
+def root_arch(bm):
+    rnd = random.Random(381)
+    for (off, r) in ((0, 0.55), (0.7, 0.34), (-0.6, 0.28)):
+        pts = []
+        for i in range(9):
+            t = i / 8
+            pts.append(((-5 + 10 * t, off + math.sin(t * 7 + off) * 0.4, math.sin(t * math.pi) * (4.4 - abs(off)) - 0.5), r * (1.3 - 0.6 * math.sin(t * math.pi)), r * (1.3 - 0.6 * math.sin(t * math.pi))))
+        tube(bm, pts, sides=8, mat=C("4A3A2A"), up=(0, 1, 0))
+    for k in range(7):
+        t = 0.2 + k * 0.1
+        rr = 0.55 * (1.3 - 0.6 * math.sin(t * math.pi))   # mech sedí na kořeni
+        blob(bm, (-5 + 10 * t, math.sin(t * 7) * 0.4, math.sin(t * math.pi) * 4.4 - 0.5 + rr * 0.6), rr * 1.15, C("5E7F38"), sides=8, squash=0.6, rnd=rnd, jit=0.1)
+    for k in range(4):   # visící lišejník
+        t = 0.32 + k * 0.12
+        z = math.sin(t * math.pi) * 4.4 - 0.8
+        lean_tube(bm, (-5 + 10 * t, 0, z), (-5 + 10 * t, 0.1, z - 1.2), [0.09, 0.0], 4, C("8FB85A"))
+
+
+def wisp_lamp(bm):
+    """Křivý kůl s klecí z proutí, ve které svítí bludička."""
+    w = C("5A4028")
+    tube(bm, [((0, 0, -0.3), 0.1, 0.1), ((0.05, 0, 1.2), 0.08, 0.08), ((-0.05, 0, 2.3), 0.07, 0.07), ((0.25, 0, 2.75), 0.055, 0.055), ((0.65, 0, 2.72), 0.03, 0.03)], sides=6, mat=w, up=(0, 1, 0))
+    c = V((0.62, 0, 2.2))
+    lean_tube(bm, c + V((0, 0, 0.5)), c + V((0, 0, 0.26)), [0.015, 0.015], 4, w)
+    blob(bm, c, 0.13, G("8CFFE4"), sides=7)
+    for k in range(6):
+        a = k * math.pi / 3
+        d = V((math.cos(a), math.sin(a), 0))
+        tube(bm, [(c + V((0, 0, 0.27)), 0.015, 0.015), (c + d * 0.2, 0.015, 0.015), (c + V((0, 0, -0.27)), 0.015, 0.015)], sides=4, mat=w, up=(0, 0, 1))
+
+
+def soul_tree(bm):
+    """Strom duší uprostřed lesa: obří dutý kmen, svítící vchod vpředu (-Y), koruna přes 50 m."""
+    rnd = random.Random(401)
+    bark = C("4E4034"); glow = G("7CFFE0")
+    flare(bm, (0, 0, 0), 9.5, 5.2, 34, bark, rnd, sides=18, roots=13, rl=1.5)
+    # vchod: kořenová brána, tmavý otvor a záře
+    for s in (-1, 1):
+        tube(bm, [((s * 3.6, -14.4, -0.5), 1.0, 1.0), ((s * 3.3, -13.6, 3.2), 0.8, 0.8), ((s * 1.8, -13.0, 5.8), 0.65, 0.65), ((0, -12.6, 6.6), 0.55, 0.55)], sides=8, mat=bark, up=(0, 1, 0))
+    slab_pts = [(-2.9, 0), (2.9, 0), (2.7, 3.4), (1.5, 5.4), (0, 6.1), (-1.5, 5.4), (-2.7, 3.4)]
+    for y, k, m in ((-13.5, 1.0, C("10181A")), (-13.62, 0.62, glow)):
+        vs = [bm.verts.new((x * k, y, z * k)) for x, z in slab_pts]
+        bm.faces.new(list(reversed(vs))).material_index = m
+        vb = [bm.verts.new((x * k, y + 6, z * k)) for x, z in slab_pts]
+        for i in range(len(vs)):
+            j = (i + 1) % len(vs)
+            bm.faces.new((vs[i], vs[j], vb[j], vb[i])).material_index = m
+    # žíly světla po kmeni
+    tree = BVHTree.FromBMesh(bm)
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + 0.35
+        pts = []
+        for i in range(19):
+            t = i / 18
+            r = (9.5 * (1.0 - 0.4 * t) + 0.25) if i else 10.6
+            aa = a + math.sin(t * 5 + k) * 0.16
+            q = tree.ray_cast(V((math.cos(aa) * 60, math.sin(aa) * 60, 2.5 + t * 27)), V((-math.cos(aa), -math.sin(aa), 0)))[0] or V((math.cos(aa) * r, math.sin(aa) * r, 2.5 + t * 27))
+            pts.append((q, 0.24 * (1 - t) + 0.07, 0.24 * (1 - t) + 0.07))   # žíla leží v kůře
+        tube(bm, pts, sides=5, mat=glow, up=(0, 0, 1))
+    for k in range(9):
+        a = k * 2.4
+        z = 23 + k * 1.5
+        d = V((math.cos(a), math.sin(a), 0))
+        b = d * 3 + V((0, 0, z)); e = d * (22 - k * 1.1) + V((0, 0, z + 8))
+        tube(bm, [(b, 2.0, 2.0), (b + (e - b) * 0.45 + V((0, 0, -1.4)), 1.4, 1.4), (e, 0.4, 0.4)], sides=8, mat=bark, up=(0, 0, 1))
+        crown(bm, e + V((0, 0, 1.5)), 9.5 - 0.3 * k, rnd, 5, GREENS, 0.5)
+        for q in range(3):   # visící svítící plody
+            f = 0.5 + 0.2 * q; g = (f - 0.45) / 0.55   # stopka vychází přímo z větve
+            c = b + (e - b) * f + V((0, 0, -1.4 * (1 - g)))
+            p = c - V((0, 0, 1.4 + (1 - g) + 1.6 + q * 0.6))
+            lean_tube(bm, c, p, [0.05, 0.05], 4, bark)
+            blob(bm, p, 0.42, glow, sides=6, squash=1.3)
+    crown(bm, (0, 0, 42), 14, rnd, 8, GREENS, 0.5)
+
+
+def soul_trunk(bm):
+    """Kmen Stromu duší v dungeonu: sloup přes celou výšku větví, žíly světla a koruna vysoko nahoře."""
+    rnd = random.Random(431)
+    bark = C("4E4034"); glow = G("7CFFE0")
+    flare(bm, (0, 0, 0), 15.5, 11.5, 108, bark, rnd, sides=22, roots=11, rl=0.5)
+    tree = BVHTree.FromBMesh(bm)
+    for k in range(11):
+        a = 2 * math.pi * k / 11 + 0.2
+        pts = []
+        for i in range(33):
+            t = i / 32
+            r = 15.5 + (11.5 - 15.5) * t + 0.35
+            aa = a + math.sin(t * 9 + k) * 0.2
+            q = tree.ray_cast(V((math.cos(aa) * 60, math.sin(aa) * 60, 6 + t * 96)), V((-math.cos(aa), -math.sin(aa), 0)))[0] or V((math.cos(aa) * r, math.sin(aa) * r, 6 + t * 96))
+            pts.append((q, 0.4, 0.4))
+        tube(bm, pts, sides=5, mat=glow, up=(0, 0, 1))
+    for k in range(11):
+        a = k * 2.4; z = 84 + k * 2.2
+        d = V((math.cos(a), math.sin(a), 0))
+        b = d * 6 + V((0, 0, z)); e = d * (52 - k * 1.8) + V((0, 0, z + 14))
+        tube(bm, [(b, 3.6, 3.6), (b + (e - b) * 0.45 + V((0, 0, -2.4)), 2.4, 2.4), (e, 0.6, 0.6)], sides=8, mat=bark, up=(0, 0, 1))
+        crown(bm, e + V((0, 0, 2)), 16, rnd, 5, GREENS, 0.5)
+    crown(bm, (0, 0, 118), 26, rnd, 8, GREENS, 0.5)
+
+
+def soul_leaves(bm):
+    """Chomáč koruny kolem dungeonu (pod větvemi i nad nimi), s pár svítícími plody."""
+    rnd = random.Random(411)
+    crown(bm, (0, 0, 0), 6, rnd, 6, GREENS, 0.55)
+
+
+def soul_fruit(bm):
+    lean_tube(bm, (0, 0, 2.2), (0, 0, 0.4), [0.04, 0.04], 4, C("5A4028"))
+    blob(bm, (0, 0, 0), 0.38, G("7CFFE0"), sides=8, squash=1.25)
+    for k in range(5):
+        a = k * 1.256
+        lean_tube(bm, (0, 0, 0.5), (math.cos(a) * 0.36, math.sin(a) * 0.36, 0.2), [0.09, 0.0], 4, C("6E8F3C"))
+
+
+PROPS.update({
+    "forest_giant_a": giant_tree(0), "forest_giant_b": giant_tree(1), "forest_sleeper": sleeper(0), "forest_stump": sleeper(1),
+    "shroom_a": shrooms(0), "shroom_b": shrooms(1), "shroom_c": shrooms(2), "forest_fern": fern, "root_arch": root_arch, "wisp_lamp": wisp_lamp,
+    "soul_tree": soul_tree, "soul_trunk": soul_trunk, "soul_leaves": soul_leaves, "soul_fruit": soul_fruit,
+})
 
 ITEMS = {
     "red_potion_s": potion("E02828", "s"), "red_potion_m": potion("E02828", "m"), "red_potion_l": potion("E02828", "l"),
@@ -729,9 +982,10 @@ ITEMS = {
     "silver_necklace": necklace("C8CCD4", "70B8FF"), "gold_necklace": necklace("E0B840", "FF4A6A"),
     "wood_earrings": earrings("8A5A2C", "C8E070"), "copper_earrings": earrings("C87A4A", "E06040"),
     "silver_earrings": earrings("C8CCD4", "70B8FF"), "gold_earrings": earrings("E0B840", "FF4A6A"),
+    "amber_necklace": necklace("8A6A42", "FFB030"), "amber_earrings": earrings("8A6A42", "FFB030"),   # v0.29.0
 }
 
-TINT_PREVIEW = {"tree_conifer": "2E5A32", "tree_broad": "4A7A36", "tree_dead": "FFFFFF", "rock": "7A7672", "pillar": "A0705A"}
+TINT_PREVIEW = {"forest": "3C6A3A", "soul": "3A7A62", "tree_conifer": "2E5A32", "tree_broad": "4A7A36", "tree_dead": "FFFFFF", "rock": "7A7672", "pillar": "A0705A"}
 
 
 def preview_mats(ob, mid):

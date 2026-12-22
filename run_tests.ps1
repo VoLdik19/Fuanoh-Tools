@@ -13,7 +13,7 @@ param(
 )
 
 if (-not (Test-Path $Build)) { Write-Host "Build nenalezen: $Build (zadej -Build)" -ForegroundColor Red; exit 1 }
-$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "anim", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade", "v028", "mp_loot") } else { @("balance", "feature", "quest_cs") }
+$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "anim", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade", "v028", "mp_loot", "v029", "mp_forest") } else { @("balance", "feature", "quest_cs") }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $results = @()
 
@@ -102,6 +102,22 @@ foreach ($t in $tests) {
             $txt = Get-Content "$dir\*\log.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and @($txt | Select-String -Pattern "v028 test done").Count -eq 3 -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-String -Pattern "FAIL|save on main" | Select-Object -First 20 | ForEach-Object { $_.Line }
+        }
+        "v029" {
+            # čtyři nezávislé části najednou
+            $ps = @(); $logs = @()
+            foreach ($part in "forest", "wake", "tree", "boss") { $l = Join-Path $Out "$t`_$part.log"; $logs += $l; $ps += Start-Game @("-featuretest", "`"$dir\$part`"", "-v029test", "-part", $part, "-lang", "cs") $l }
+            $timedOut = Wait-Game $ps 240
+            $txt = Get-Content "$dir\*\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and @($txt | Select-String -Pattern "v029 test done").Count -eq 4 -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|build" | Select-Object -First 25 | ForEach-Object { $_.Line }
+        }
+        "mp_forest" {
+            $l2 = Join-Path $Out "$t`_client.log"; $logs += $l2
+            $timedOut = Wait-Game @((Start-Game @("-mpforesttest", "host", "`"$dir`"", "-lang", "cs") $log), (Start-Game @("-mpforesttest", "client", "`"$dir`"", "-lang", "cs") $l2)) 170
+            $txt = Get-Content "$dir\log_*.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and (Test-Path "$dir\log_host.txt") -and (Test-Path "$dir\log_client.txt") -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|done" | Select-Object -First 20 | ForEach-Object { $_.Line }
         }
         "mp_loot" {
             $l2 = Join-Path $Out "$t`_client.log"; $logs += $l2

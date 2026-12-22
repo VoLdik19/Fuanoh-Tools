@@ -13,7 +13,8 @@ import bpy, math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fuanoh_weapons as fw
-from fuanoh_weapons import M, tube, box, gem, mul, hexcol, GOLD
+from mathutils import Vector as V
+from fuanoh_weapons import M, tube, box, gem, hit, mul, hexcol, GOLD
 
 OUT_ICON = os.path.join(fw.RES, "Icons", "Armor")
 ONLY = fw.ONLY
@@ -35,14 +36,44 @@ def skirt(bm, mat, top=0.52, bottom=0.12, w0=0.21, w1=0.3, sides=12):
 
 
 def panels(bm, mat, n, top, bottom, width, R0=0.22, R1=0.31, spread=70, trim=None):
-    """Plátky šosů (tassety) přes sukni – vpředu a po stranách."""
+    """Plátky šosů (tassety) – v0.29.0 přesně kopírují sukni (dřív to byla rovná prkna, která od ní odstávala)."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromBMesh(bm)
+    COLS, ROWS = 4, 6
+
+    def at(a, z, off):
+        d = V((math.sin(a), -math.cos(a), 0))
+        h = tree.ray_cast(V((0, 0, z)) + d * 3, -d)
+        q = h[0] if h[0] is not None else V((0, 0, z)) + d * R0
+        return q + d * off
+
+    def plate(a, w0, w1, z0, z1, off, m):
+        out, inn = [], []
+        for r in range(ROWS + 1):
+            t = r / ROWS
+            z = z0 + (z1 - z0) * t
+            hw = w0 + (w1 - w0) * t
+            A = [a + hw * (2 * c / COLS - 1) for c in range(COLS + 1)]
+            out.append([bm.verts.new(at(x, z, off - (0.004 if k in (0, COLS) else 0))) for k, x in enumerate(A)])
+            inn.append([bm.verts.new(at(x, z, -0.012)) for x in A])
+        fs = []
+        for r in range(ROWS):
+            for c in range(COLS):
+                fs.append((out[r][c], out[r + 1][c], out[r + 1][c + 1], out[r][c + 1]))
+            fs.append((out[r][0], inn[r][0], inn[r + 1][0], out[r + 1][0]))
+            fs.append((out[r][COLS], out[r + 1][COLS], inn[r + 1][COLS], inn[r][COLS]))
+        for c in range(COLS):
+            fs.append((out[0][c], out[0][c + 1], inn[0][c + 1], inn[0][c]))
+            fs.append((out[ROWS][c], inn[ROWS][c], inn[ROWS][c + 1], out[ROWS][c + 1]))
+        for f in fs:
+            bm.faces.new(f).material_index = m
+
     for i in range(n):
         a = math.radians(-spread + 2 * spread * i / max(1, n - 1))
-        x0, y0 = math.sin(a) * R0, -math.cos(a) * R0 * 0.7
-        x1, y1 = math.sin(a) * R1, -math.cos(a) * R1 * 0.72
-        tube(bm, [((x0, y0 - 0.012, top), width, 0.012), ((x1, y1 - 0.014, bottom), width * 1.1, 0.012)], sides=4, mat=mat, phase=math.pi / 4)
+        w = width / 0.29 * 0.86
+        plate(a, w, w * 0.97, top, bottom, 0.012, mat)
         if trim is not None:
-            box(bm, (x1, y1 - 0.03, bottom + 0.015), (width * 2.2, 0.012, 0.025), trim)
+            plate(a, w * 1.02, w * 1.02, bottom + 0.03, bottom + 0.004, 0.017, trim)
 
 
 def pauldron(bm, s, mat, r=0.13, tiers=1, trim=None, z=0.97, x=0.3):
@@ -90,9 +121,9 @@ def armor(o):
             cuirass(bm, main)
             for k in range(6):
                 ring(bm, 0.56 + k * 0.07, 0.21 + k * 0.012, 0.145 + k * 0.004, dark if k % 2 else main, h=0.018, k=1.02)
-            tube(bm, [((0, -0.16, 0.98), 0.03, 0.01), ((0, -0.18, 0.56), 0.03, 0.01)], sides=4, mat=trim, phase=math.pi / 4)
+            tube(bm, [(hit(bm, (0, 0, z)), 0.03, 0.008) for z in (0.98, 0.9, 0.8, 0.7, 0.62, 0.56)], sides=4, mat=trim, phase=math.pi / 4)
             skirt(bm, dark)
-            panels(bm, main, 5, 0.5, 0.1, 0.05, spread=65, trim=trim)
+            panels(bm, main, 5, 0.5, 0.125, 0.05, spread=65, trim=trim)
             ring(bm, 0.5, 0.2, 0.135, M("2A1E1A"), h=0.05, k=1.1)
             for s in (-1, 1):
                 pauldron(bm, s, main, r=0.14, tiers=3, trim=trim)
@@ -104,16 +135,16 @@ def armor(o):
                 for i in range(n):
                     a = math.radians(-60 + 120 * i / (n - 1) + (8 if row % 2 else 0))
                     rx = 0.22 + 0.06 * min(1, row / 5)
-                    gem(bm, (math.sin(a) * rx, -math.cos(a) * rx * 0.62 - 0.01, z), 0.035, main if (row + i) % 3 else M(o["accent"]),
+                    gem(bm, (math.sin(a) * rx, -math.cos(a) * rx * 0.6 + 0.002, z), 0.035, main if (row + i) % 3 else M(o["accent"]),
                         axis=(math.sin(a) * 0.3, -1, -0.4), sides=5)
             tube(bm, [((0, 0, 0.98), 0.25, 0.16), ((0, 0, 1.05), 0.22, 0.15), ((0, 0, 1.1), 0.14, 0.1)], sides=10, mat=M(o["fur"]))
             skirt(bm, M(o["leather"]))
-            panels(bm, main, 4, 0.5, 0.12, 0.055, spread=55, trim=M(o["accent"]))
+            panels(bm, main, 4, 0.5, 0.125, 0.055, spread=55, trim=M(o["accent"]))
             ring(bm, 0.5, 0.2, 0.135, M(o["leather"]), h=0.05, k=1.1)
             for s in (-1, 1):
                 pauldron(bm, s, main, r=0.13, tiers=2, trim=M(o["accent"]))
         elif kind == "lion":  # Strážcovská – zlatá zdobená, lví hlava na hrudi, červený plášť
-            tube(bm, [((0, 0.17, 1.0), 0.3, 0.02), ((0, 0.22, 0.4), 0.33, 0.02), ((0, 0.25, 0.02), 0.36, 0.02)], sides=4, mat=M(o["cape"]), phase=math.pi / 4)
+            tube(bm, [((0, 0.163, 1.0), 0.3, 0.02), ((0, 0.2, 0.7), 0.31, 0.02), ((0, 0.2, 0.4), 0.33, 0.02), ((0, 0.25, 0.02), 0.36, 0.02)], sides=4, mat=M(o["cape"]), phase=math.pi / 4)
             cuirass(bm, main)
             ring(bm, 0.62, 0.22, 0.15, trim, h=0.025, k=1.03)
             ring(bm, 0.96, 0.28, 0.16, trim, h=0.025, k=1.02)
@@ -132,26 +163,27 @@ def armor(o):
                 pauldron(bm, s, main, r=0.15, tiers=2, trim=trim)
                 # lví hřívy na ramenou
                 for k in range(3):
-                    tube(bm, [((s * (0.26 + k * 0.04), -0.03, 1.08), 0.025, 0.025), ((s * (0.3 + k * 0.05), -0.02, 1.16), 0, 0)], sides=4, mat=M(o["mane"]))
+                    tube(bm, [((s * (0.26 + k * 0.04), -0.03, 1.02), 0.028, 0.028), ((s * (0.3 + k * 0.05), -0.02, 1.16), 0, 0)], sides=4, mat=M(o["mane"]))
         elif kind == "star":  # Hvězdná – tmavě modrá, stříbrné lemy, svítící hvězda a krystaly
             cuirass(bm, main)
             ring(bm, 0.62, 0.22, 0.15, trim, h=0.022, k=1.03)
             ring(bm, 0.96, 0.28, 0.16, trim, h=0.022, k=1.02)
             # hvězda na hrudi (pěticípá)
             glow = M(o["glow"], glow=True)
-            for k in range(5):
-                a = math.pi / 2 + 2 * math.pi * k / 5
-                tube(bm, [((0, -0.19, 0.8), 0.03, 0.012), ((math.cos(a) * 0.12, -0.185, 0.8 + math.sin(a) * 0.12), 0, 0)], sides=4, mat=trim, up=(0, -1, 0))
-            gem(bm, (0, -0.2, 0.8), 0.04, glow, axis=(0, -1, 0))
+            chest = [(hit(bm, (0, 0, 0.8)), [(hit(bm, (math.cos(a) * q, 0, 0.8 + math.sin(a) * q))) for q in (0.06, 0.12)]) for a in [math.pi / 2 + 2 * math.pi * k / 5 for k in range(5)]]
+            for c0, (c1, c2) in chest:   # cípy leží na kyrysu
+                tube(bm, [(c0 + V((0, -0.002, 0)), 0.03, 0.01), (c1 + V((0, -0.001, 0)), 0.016, 0.007), (c2 + V((0, 0.002, 0)), 0, 0)], sides=4, mat=trim, up=(0, -1, 0))
+            gem(bm, chest[0][0] + V((0, -0.006, 0)), 0.036, glow, axis=(0, -1, 0))
             skirt(bm, dark, bottom=0.06)
             panels(bm, main, 5, 0.5, 0.06, 0.05, spread=65, trim=trim)
             ring(bm, 0.5, 0.2, 0.135, trim, h=0.05, k=1.1)
             for x in (-0.13, 0.0, 0.13):
-                gem(bm, (x, -0.17, 0.5), 0.022, glow, axis=(0, -1, 0))
+                gem(bm, hit(bm, (x, 0, 0.5)) + V((0, -0.002, 0)), 0.02, glow, axis=(0, -1, 0))
             for s in (-1, 1):
                 pauldron(bm, s, main, r=0.15, tiers=2, trim=trim)
                 # krystalové rohy na ramenou
-                tube(bm, [((s * 0.3, 0, 1.06), 0.04, 0.04), ((s * 0.38, 0, 1.2), 0.025, 0.025), ((s * 0.42, 0.02, 1.27), 0, 0)], sides=5, mat=glow)
+                k = o.get("spike", 1.0)
+                tube(bm, [((s * 0.3, 0, 1.02), 0.045, 0.045), ((s * (0.3 + 0.08 * k), 0, 1.06 + 0.14 * k), 0.028, 0.028), ((s * (0.3 + 0.12 * k), 0.02 * k, 1.06 + 0.21 * k), 0, 0)], sides=6, mat=glow)
     return build
 
 
@@ -165,6 +197,8 @@ ARMOR = {
     # v0.10 – Zapečetěný chrám
     "obsidian_plate": (dict(kind="battle", main="3A3440", trim="C83A2A"), (6, 0, -18)),
     "seal_plate": (dict(kind="star", main="5A1A20", trim="C8A050", glow="FF4A3A"), (6, 0, -18)),
+    # v0.29.0 – Les šepotů
+    "whisper_plate": (dict(kind="star", main="3E5A32", trim="A8824A", glow="7CFFD8", spike=0.45), (6, 0, -18)),
 }
 
 

@@ -191,6 +191,18 @@ def step(base_lp, grit, d=0.12, low=0.0):
     th = np.sin(2 * np.pi * 70 * t) * np.exp(-t / 0.03) * low
     return mix(x, g, th)
 @sfx
+def tree_wake():     # v0.29.0: spící strom se zvedá – praskání dřeva, vrzání a šustot listí
+    d = 1.7; t = t_(d)
+    creak = np.sin(2 * np.pi * np.cumsum(70 + 55 * np.sin(2 * np.pi * 1.1 * t) + rng.uniform(-14, 14, len(t))) / SR)
+    creak = bp(np.sign(creak) * np.abs(creak) ** 0.4, 120, 900) * np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.7 * 0.7
+    rustle = bp(noise(d), 1800, 6500) * np.exp(-((t - 0.45) / 0.4) ** 2) * 0.5
+    x = creak + rustle
+    for k in range(9):
+        i = int((0.04 + k * 0.11 + rng.uniform(0, 0.05)) * SR); c = noise(0.05) * np.exp(-t_(0.05) / 0.007)
+        x[i:i + len(c)] += bp(c, 500, 3500) * rng.uniform(0.5, 1.1)
+    th = np.sin(2 * np.pi * np.cumsum(75 * np.exp(-t / 0.25) + 34) / SR) * np.exp(-t / 0.3)
+    return reverb(x + th * 0.8, 0.3, 0.2)
+@sfx
 def step_grass(): return step(1100, 0.35)
 @sfx
 def step_dirt():  return step(700, 0.2, low=0.5)

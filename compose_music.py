@@ -443,6 +443,18 @@ TRACKS += [
     Track("kaleth_colossus", 227, 128, D, "hijaz", 32, m_prog2, dict(leads=["guitar", "erhu"], arp=None, drums="rock_intense", gtr="chug", gtr_gain=0.9, bass_pattern=[0, 0.5, 1.5, 2, 3, 3.5], reverb=0.2, pad_gain=0.55, gong=True)),
 ]
 
+# ---------------- v0.29.0: Les šepotů a Strom duší ----------------
+TRACKS += [
+    # tábořiště hajných: tiché drnkání u ohně a flétna
+    Track("forest_camp", 241, 72, A - 12, "minor_pent", 32, M_prog1, dict(leads=["flute", "pluck"], arp="quarter", drums=None, calm="long", bass_pattern=[0], reverb=0.42, pad_gain=1.2, arp_gain=0.55)),
+    # les: skleněné zvony a flétna nad dronem, tlukot z hloubky
+    Track("forest_whispers", 251, 60, E, "hirajoshi", 32, m_prog1, dict(leads=["bell", "erhu", "flute"], arp="quarter", drums="heartbeat", drone=True, calm="long", bass_pattern=[0], reverb=0.5, pad_gain=1.0, arp_gain=0.3, drone_gain=0.7)),
+    # Strom duší: vznosnější – zvony, osminové arpeggio, bubny
+    Track("soul_tree", 257, 84, D, "minor_pent", 32, m_prog2, dict(leads=["bell", "flute"], arp="eighth", drums="light", drone=True, calm=True, bass_pattern=[0, 2.5], reverb=0.44, pad_gain=1.1, arp_gain=0.55, lead_oct=12)),
+    # Eldrun: těžké bubny, erhu a kytara
+    Track("forest_boss", 263, 134, E, "hirajoshi", 32, m_prog2, dict(leads=["erhu", "guitar"], arp="eighth", drums="rock_intense", gtr="chug", gtr_gain=0.85, bass_pattern=[0, 0.5, 1.5, 2, 3, 3.5], reverb=0.22, pad_gain=0.7, gong=True, arp_gain=0.4)),
+]
+
 only = sys.argv[2:] if len(sys.argv) > 2 else None
 for tr in TRACKS:
     if only and tr.name not in only: continue

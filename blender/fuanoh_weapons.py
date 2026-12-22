@@ -173,6 +173,14 @@ def box(bm, center, size, mat):
         bm.faces.new([vs[i] for i in q]).material_index = mat
 
 
+def hit(bm, p, d=(0, -1, 0)):
+    """Povrch dosavadního modelu ve směru d od bodu p (paprsek zvenku) – na něj se posadí ozdoba, aby neodstávala."""
+    from mathutils.bvhtree import BVHTree
+    d = V(d).normalized(); p = V(p)
+    h = BVHTree.FromBMesh(bm).ray_cast(p + d * 5, -d)
+    return h[0] if h[0] is not None else p
+
+
 def gem(bm, center, r, mat, axis=(0, -1, 0), sides=6):
     d = V(axis).normalized() * r * 0.8
     c = V(center)
@@ -376,7 +384,7 @@ def fan(o):
         n = o.get("ribs", 9)
         for i in range(n):
             a = math.radians(-A + 2 * A * i / (n - 1))
-            tube(bm, [((0, 0.006, z0), 0.007, 0.004), ((math.sin(a) * (R1 + 0.01), 0.006, z0 + math.cos(a) * (R1 + 0.01)), 0.006, 0.004)], sides=4, mat=rib)
+            tube(bm, [((0, 0.004, z0), 0.007, 0.004), ((math.sin(a) * (R1 + 0.004), 0.004, z0 + math.cos(a) * (R1 + 0.004)), 0.006, 0.004)], sides=4, mat=rib)
         # potah
         outer = arc(0, z0, R1, -A, A, 16)
         inner = arc(0, z0, R0 + 0.07, A, -A, 8)
@@ -388,7 +396,7 @@ def fan(o):
         if o.get("eyes"):  # pávová oka
             for k, a in enumerate(range(-A + 15, A - 10, 22)):
                 r = R1 * 0.72
-                c = (math.sin(math.radians(a)) * r, -0.006, z0 + math.cos(math.radians(a)) * r)
+                c = (math.sin(math.radians(a)) * r, -0.004, z0 + math.cos(math.radians(a)) * r)
                 disc(bm, c, 0.04, 0.004, M(o["eyes"][0]))
                 disc(bm, (c[0], c[1] - 0.003, c[2]), 0.022, 0.004, M(o["eyes"][1]))
                 disc(bm, (c[0], c[1] - 0.006, c[2]), 0.01, 0.004, M(o["eyes"][2]))
@@ -400,9 +408,9 @@ def fan(o):
                           ((math.sin(aa) * (R1 + 0.09), -0.006, z0 + math.cos(aa) * (R1 + 0.09)), 0, 0)], sides=4, mat=M(o["flames"], glow=True))
         if o.get("cloud"):
             for (x, z, r) in [(-0.08, 0.24, 0.045), (-0.03, 0.27, 0.055), (0.03, 0.26, 0.05), (0.08, 0.23, 0.04)]:
-                disc(bm, (x, -0.007, z0 + z), r, 0.004, M(o["cloud"]))
+                disc(bm, (x, -0.0045, z0 + z), r, 0.004, M(o["cloud"]))
         if o.get("symbol"):
-            disc(bm, (0, -0.007, z0 + R1 * 0.62), 0.05, 0.004, M(o["symbol"], glow=o.get("symbol_glow", False)), sides=12)
+            disc(bm, (0, -0.0045, z0 + R1 * 0.62), 0.05, 0.004, M(o["symbol"], glow=o.get("symbol_glow", False)), sides=12)
         # spodní kloub a střapec
         gem(bm, (0, 0, z0), 0.03, M(GOLD), axis=(0, 1, 0), sides=8)
         tube(bm, [((0, 0, z0 - 0.02), 0.012, 0.012), ((0, 0, z0 - 0.1), 0.02, 0.02), ((0, 0, z0 - 0.16), 0, 0)], sides=5, mat=M(o.get("tassel", "B31A1A")))
@@ -593,6 +601,14 @@ LEGEND = {
     "legend_fan_3": ("fan", 1, dict(membrane="2E50C8", rib="F0D080", r=0.41, ribs=11, spread=78, rim="A0E0FF", rim_glow=True, flames="80D0FF", symbol="FFFFFF", symbol_glow=True, cloud="E8F4FF", tassel="F0D080")),
 }
 WEAPONS.update(LEGEND)
+# v0.29.0 – Les šepotů (Lv 70): živé dřevo, mech a jantar, šepot duší svítí tyrkysově
+WEAPONS.update({
+    "whisper_sword": ("sword", 2, dict(blade=gd(0.72, 0.86, 0.8), kind="flame", w=0.052, len=1.12, guard_kind="horns", guard_w=0.42, guard="5A4028", pommel="5A4028", pommel_kind="spike",
+                                       gem="FFC24A", fuller="7CFFD8", fuller_glow=True, wrap="3A5A2A")),
+    "whisper_fan": ("fan", 1, dict(membrane=gd(0.3, 0.52, 0.32), rib="5A4028", r=0.37, ribs=11, rim="7CFFD8", rim_glow=True, eyes=("8FC47A", "2E5E4C", "FFC24A"), tassel="FFC24A", spread=76)),
+    "whisper_dagger": ("dagger", 1, dict(blade=gd(0.72, 0.86, 0.8), kind="leaf", w=0.044, len=0.38, guard_kind="horns", guard_w=0.17, guard="5A4028", pommel="FFC24A", wrap="3A5A2A", fuller="7CFFD8", fuller_glow=True)),
+    "whisper_bow": ("bow", 2, dict(wood=gd(0.42, 0.3, 0.18), recurve=0.09, depth=0.19, len=1.12, tips="7CFFD8", tips_glow=True, bands="6E8F3C", grip="3A5A2A", gem="FFC24A", feathers="6E8F3C")),
+})
 BUILDERS = {"sword": sword, "dagger": dagger, "fan": fan, "bell": bell, "bow": bow}
 
 

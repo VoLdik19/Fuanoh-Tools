@@ -142,6 +142,22 @@ def village():   # ruch vesnice: vzdálené hlasy (šum přes formanty po slabik
             place(out, bp(c, 400, 3000) * 0.25, s + i * 0.17)
     return loop(out, L)
 
+@amb
+def whisper():   # v0.29.0: Les šepotů – nesrozumitelný šepot z více stran, šumění listí a vzdálené dřevěné vrzání
+    d = 24 + XF
+    x = bp(noise(d), 900, 4200) * smooth_rand(d, 0.5, 0.02, 0.12)
+    for _ in range(26):
+        s0 = rng.uniform(0, d - 3); g = rng.uniform(0.12, 0.4)
+        for k in range(rng.integers(4, 10)):   # slabiky: krátké šumy přes „formanty“
+            L = rng.uniform(0.07, 0.2); f = rng.choice([700, 1100, 1700, 2400])
+            y = bp(noise(L), f * 0.8, f * 1.5) + 0.6 * bp(noise(L), 3200, 5600)
+            place(x, y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 1.5, s0 + k * 0.19 + rng.uniform(0, 0.05), g)
+    for _ in range(5):
+        L = rng.uniform(0.6, 1.2); t = t_(L); f = rng.uniform(90, 160)
+        y = bp(np.sign(np.sin(2 * np.pi * f * t * (1 + 0.2 * np.sin(2 * np.pi * 0.9 * t)))), 150, 700) * np.sin(np.pi * t / L) ** 2
+        place(x, y, rng.uniform(0, d - 2), 0.05)
+    return loop(echo(x, [(0.23, 0.3), (0.41, 0.22), (0.67, 0.14)]), 24)
+
 def plink():
     d = 0.35; t = t_(d)
     f0 = rng.uniform(700, 1400)

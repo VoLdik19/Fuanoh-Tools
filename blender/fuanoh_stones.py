@@ -40,6 +40,8 @@ STONES = {
     "metin_curse":     ((0.16, 0.08, 0.20), (0.85, 0.30, 1.00)),
     "metin_ash":       ((0.30, 0.18, 0.12), (1.00, 0.45, 0.10)),  # Spáleniště – lávová kůra, rozpukaná koruna
     "metin_temple":    ((0.35, 0.05, 0.08), (1.00, 0.62, 0.22)),  # Chrámu – vytesaný obelisk se zlatem a prstencem run
+    "metin_whisper":   ((0.24, 0.30, 0.22), (0.45, 1.00, 0.80)),  # v0.29.0 Šepotu – prorostlý kořeny, tyrkysové runy
+    "metin_roots":     ((0.26, 0.19, 0.13), (1.00, 0.72, 0.25)),  # v0.29.0 Kořenů – jantar ve zkamenělém dřevě
 }
 
 ROCK, DARK, LIGHT, GLOW, BASE, METAL, WOOD, BONE = range(8)
@@ -211,13 +213,13 @@ def glyph_at(bm, rng, c, n, s, t, size, gi=None, w=None, off=0.02):
         stroke(bm, p0, p1, n, w, off, 0.012, GLOW)                # světlo v rýze
 
 
-def glyphs(bm, rng, faces, fill=0.72, off=0.02):
+def glyphs(bm, rng, faces, fill=0.72, off=0.02, lift=1.1):
     bm.normal_update()
     for f in [f for f in faces if f.is_valid]:
         c, n, s, t, fw, fh, dev = face_frame(f)
         size = min(fw * fill, fh * 0.8)
         if size > 0.12:
-            glyph_at(bm, rng, c, n, s, t, size, off=off + dev * 1.1)
+            glyph_at(bm, rng, c, n, s, t, size, off=off + dev * lift)
 
 
 def glow_slit(bm, rng, faces, width=0.2, zig=0.22):
@@ -674,6 +676,48 @@ def build(sid, rng):
         for k, (rr, hh) in enumerate([(1.35, 0.32), (1.12, 0.5)]):
             column(bm, rng, 4, hh, rr, taper=0.97, jitter=0.0, rings=1, tip=0.0, flat_top=True, offset=(0, 0, 0.0), rot=math.pi / 4, mat=BASE if k == 0 else DARK)
         centred.append((rune_ring(rng, "Float_ring", radius=1.6, count=6), (0, 0, 2.6)))
+    elif sid in ("metin_whisper", "metin_roots"):
+        # Šepotu: štíhlý zkroucený menhir obrostlý kořeny; Kořenů: mohutný zkamenělý pařez s jantarovým jádrem
+        slim = sid == "metin_whisper"
+        rings, sf, top = column(bm, rng, 7 if slim else 8, 3.7 if slim else 2.6, 0.78 if slim else 1.15, taper=0.55 if slim else 0.78, jitter=0.05, rings=6, tip=0.7 if slim else 0.0, flat_top=not slim, lean=(0.1, -0.05), offset=(0, 0, Z))
+        for k in ((1, 4) if slim else (0, 3, 6)):
+            glow_slit(bm, rng, [sf[i][k] for i in range(5)], width=0.14, zig=0.3)
+        glyphs(bm, rng, [sf[2][2], sf[3][5], sf[4][0]], fill=0.6, lift=0.35)
+        if not slim:
+            inset_glow(bm, top, shrink=0.25, depth=-0.08)
+        bevel_vertical(bm, rings, 0.05)
+        from mathutils.bvhtree import BVHTree
+        bm.normal_update()
+        tree = BVHTree.FromBMesh(bm)
+        H_ = 3.7 if slim else 2.6
+        n = 6
+        for k in range(n):   # kořeny se ovíjejí kolem kamene a drží se jeho povrchu
+            a0 = 2 * math.pi * k / n
+            prev = None
+            S_ = 6
+            for i in range(17):
+                t = i / 16
+                a = a0 + t * (1.9 if slim else 0.7)
+                r = (1.75 - 1.0 * min(1, t * 2.2)) if slim else (2.0 - 0.75 * min(1, t * 2))
+                w = 0.17 * (1 - 0.85 * t)
+                z = 0.08 + t * (2.8 if slim else 2.0)
+                q_ = max(0.0, min(1.0, (z - Z) / H_)); ax = Vector((0.1 * q_ * q_ * H_, -0.05 * q_ * q_ * H_, z))   # osa kamene (naklání se)
+                d = Vector((math.cos(a), math.sin(a), 0))
+                h = tree.ray_cast(ax + d * 5, -d)[0]
+                on = h + d * w * (0.45 - 0.7 * t) if h is not None else ax + d * r
+                free = d * r + Vector((0, 0, z))
+                m_ = min(1.0, t / 0.3); m_ = m_ * m_ * (3 - 2 * m_)
+                p = free.lerp(on, m_)
+                ring = [bm.verts.new(p + d * (math.cos(q * 2 * math.pi / S_) * w) + Vector((0, 0, math.sin(q * 2 * math.pi / S_) * w)) + Vector((-d.y, d.x, 0)) * (-0.6 * math.sin(q * 2 * math.pi / S_) * w)) for q in range(S_)]
+                if prev:
+                    for q in range(S_):
+                        f = bm.faces.new((prev[q], prev[(q + 1) % S_], ring[(q + 1) % S_], ring[q])); f.material_index = WOOD
+                else:
+                    bm.faces.new(ring[::-1]).material_index = WOOD
+                prev = ring
+            bm.faces.new(prev).material_index = WOOD
+        for i in range(5):
+            floats.append(shard(rng, "Float_%d" % i, length=0.36, radius=0.1))
     pedestal(bm, rng)
     rubble(bm, rng, count=rng.randint(6, 9), radius=1.95)
     stone = finish(bm, "Stone")

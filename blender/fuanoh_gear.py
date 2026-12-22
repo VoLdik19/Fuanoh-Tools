@@ -15,7 +15,7 @@ from mathutils import Vector as V
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fuanoh_weapons as fw
-from fuanoh_weapons import M, tube, vt, slab, box, gem, disc, arc, gd, mul, hexcol, GOLD
+from fuanoh_weapons import M, tube, vt, slab, box, gem, hit, disc, arc, gd, mul, hexcol, GOLD
 
 OUT_FBX = os.path.join(fw.RES, "Models", "Gear")
 OUT_ICON = os.path.join(fw.RES, "Icons", "Gear")
@@ -58,12 +58,16 @@ def helmet(o):
                      sides=4, mat=M(o["plume"]))
         if kind == "horned":  # rohy
             for s in (-1, 1):
-                tube(bm, [((s * 0.12, 0, 0.12), 0.035, 0.035), ((s * 0.2, 0, 0.17), 0.028, 0.028), ((s * 0.25, 0, 0.27), 0.018, 0.018), ((s * 0.23, 0, 0.36), 0, 0)],
+                tube(bm, [((s * 0.105, 0, 0.115), 0.038, 0.038), ((s * 0.2, 0, 0.17), 0.028, 0.028), ((s * 0.25, 0, 0.27), 0.018, 0.018), ((s * 0.23, 0, 0.36), 0, 0)],
                      sides=6, mat=M(o["horns"]))
             # v0.23.0: bez obličejové masky (čistě přilba) – jen čelní kování se zářícím kamenem nad okrajem
             for s in (-1, 1):
-                tube(bm, [((s * 0.03, -R * 1.02, 0.03), 0.012, 0.012), ((s * 0.09, -R * 0.93, 0.1), 0.01, 0.01)], sides=4, mat=dark)
-            gem(bm, (0, -R * 1.04, 0.05), 0.02, M(o["eyes"], glow=True))
+                path = []
+                for t in range(5):   # kování kopíruje kopuli
+                    a = s * (0.12 + 0.15 * t); d = V((math.sin(a), -math.cos(a), 0)); z = 0.045 + 0.018 * t
+                    path.append((hit(bm, (0, 0, z), d) + d * 0.001, 0.011 - 0.0015 * t, 0.007))
+                tube(bm, path, sides=5, mat=dark, up=(0, 0, 1))
+            gem(bm, hit(bm, (0, 0, 0.052)) + V((0, -0.004, 0)), 0.02, M(o["eyes"], glow=True))
             vt(bm, [(0.2, 0.04), (0.26, 0.0)], M(GOLD), sides=6)
     return build
 
@@ -115,10 +119,11 @@ def shield(o):
                     tube(bm, [((math.cos(a) * 0.08, -0.05, math.sin(a) * 0.08 + 0.01), 0.03, 0.01), ((math.cos(a) * 0.19, -0.04, math.sin(a) * 0.19 + 0.01), 0, 0)], sides=4, mat=mane)
                 vt_y([(-0.04, 0.11), (-0.07, 0.1), (-0.09, 0.0)], M(o["lion"]), sides=12)
                 for s in (-1, 1):
-                    gem(bm, (s * 0.04, -0.09, 0.04), 0.016, M(o["eyes"], glow=True))
-                    tube(bm, [((s * 0.08, -0.06, 0.1), 0.025, 0.01), ((s * 0.09, -0.06, 0.15), 0, 0)], sides=4, mat=mane)  # uši
-                gem(bm, (0, -0.1, 0.0), 0.022, M("3A2416"), axis=(0, -1, 0))
-                box(bm, (0, -0.09, -0.05), (0.07, 0.02, 0.018), M("3A2416"))
+                    gem(bm, hit(bm, (s * 0.04, 0, 0.035)) + V((0, -0.001, 0)), 0.015, M(o["eyes"], glow=True))
+                nose = M("3A2416")
+                gem(bm, hit(bm, (0, 0, -0.003)) + V((0, 0.004, 0)), 0.02, nose, axis=(0, -1, 0))
+                # tlama: zahnutá linka přímo na tváři
+                tube(bm, [(hit(bm, (x, 0, -0.045 - 0.012 * abs(x) / 0.04)) + V((0, 0.001, 0)), 0.007, 0.006) for x in (-0.04, -0.02, 0.0, 0.02, 0.04)], sides=5, mat=nose, up=(0, 1, 0))
     return build
 
 
@@ -133,7 +138,13 @@ def boots(o, single=False):
             y = dy
             vt(bm, [(0.06, 0.055), (0.2, 0.05), (0.3, 0.056)], c, sides=8, x=ox, y=y)                 # holeň
             tube(bm, [((ox + 0.03, y, 0.06), 0.06, 0.05), ((ox - 0.06, y, 0.05), 0.055, 0.045), ((ox - 0.14, y, 0.04), 0.035, 0.03)], sides=8, mat=c, up=(0, 0, 1))  # nárt
-            box(bm, (ox - 0.04, y, 0.008), (0.24, 0.1, 0.016), sole)
+            # podrážka podle obrysu boty (dřív obdélník, který kolem dokola přečníval)
+            out = [(0.066, 0.02), (0.055, 0.044), (0.02, 0.053), (-0.05, 0.053), (-0.1, 0.048), (-0.135, 0.036), (-0.15, 0.016)]
+            out = out + [(x, -w) for x, w in reversed(out)]
+            lo = [bm.verts.new((ox + x, y + w, 0.0)) for x, w in out]; hi = [bm.verts.new((ox + x, y + w, 0.02)) for x, w in out]
+            fs = [bm.faces.new(lo), bm.faces.new(hi[::-1])] + [bm.faces.new((lo[i], hi[i], hi[(i + 1) % len(out)], lo[(i + 1) % len(out)])) for i in range(len(out))]
+            for f in fs:
+                f.material_index = sole
             vt(bm, [(0.29, 0.062), (0.33, 0.062)], M(o.get("cuff", o["main"])), sides=8, x=ox, y=y)
             if o.get("laces"):
                 for z in (0.1, 0.15, 0.2, 0.25):
@@ -141,11 +152,11 @@ def boots(o, single=False):
             if o.get("plates"):
                 for z in (0.12, 0.2):
                     vt(bm, [(z - 0.025, 0.06), (z + 0.025, 0.06)], M(o["plates"]), sides=8, x=ox, y=y)
-                tube(bm, [((ox - 0.02, y, 0.07), 0.05, 0.045), ((ox - 0.12, y, 0.055), 0.035, 0.03)], sides=8, mat=M(o["plates"]), up=(0, 0, 1))
+                tube(bm, [((ox - 0.03, y, 0.0555), 0.0595, 0.0495), ((ox - 0.06, y, 0.0535), 0.0585, 0.0485), ((ox - 0.105, y, 0.0485), 0.049, 0.0415), ((ox - 0.125, y, 0.045), 0.041, 0.035)], sides=8, mat=M(o["plates"]), up=(0, 0, 1))
             if o.get("wing"):
-                slab(bm, [(ox + 0.05, 0.26), (ox + 0.16, 0.36), (ox + 0.12, 0.27), (ox + 0.17, 0.26), (ox + 0.06, 0.2)], 0.012, M(o["wing"]), y=y - 0.06 if dy < 0 else y + 0.06)
+                slab(bm, [(ox + 0.035, 0.26), (ox + 0.15, 0.36), (ox + 0.11, 0.27), (ox + 0.16, 0.26), (ox + 0.045, 0.2)], 0.012, M(o["wing"]), y=y - 0.04 if dy < 0 else y + 0.04)
             if o.get("trim"):
-                vt(bm, [(0.055, 0.058), (0.075, 0.058)], M(o["trim"]), sides=8, x=ox, y=y)
+                vt(bm, [(0.262, 0.0585), (0.278, 0.0585)], M(o["trim"]), sides=8, x=ox, y=y)
     return build
 
 
@@ -217,6 +228,11 @@ GEAR = {
     "temple_shield": ("shield", (0, 0, -20), dict(kind="lion", face=gd(0.4, 0.16, 0.14), rim="1A1418", mane="5A1A14", lion="8A8090", eyes="FF3A2A")),
     "rune_shoes": ("boots", (10, 0, -15), dict(main=gd(0.3, 0.27, 0.32), plates="4A4250", trim="C83A2A", cuff="1A1418", sole="0E0A0C")),
     "gold_bracelet": ("bracelet", (55, 0, -10), dict(kind="silver", main=gd(1.0, 0.8, 0.35), gem="FF3A2A")),
+    # v0.29.0 – Les šepotů
+    "whisper_helmet": ("helmet", (20, 0, -30), dict(kind="horned", metal=gd(0.36, 0.44, 0.26), horns="8A6A42", eyes="7CFFD8")),
+    "whisper_shield": ("shield", (0, 0, -20), dict(kind="lion", face=gd(0.42, 0.3, 0.18), rim="6E8F3C", mane="4F7F35", lion="A88A5A", eyes="7CFFD8")),
+    "whisper_shoes": ("boots", (10, 0, -15), dict(main=gd(0.4, 0.29, 0.18), plates="6E8F3C", trim="7CFFD8", cuff="4F7F35", sole="2A1C10")),
+    "amber_bracelet": ("bracelet", (55, 0, -10), dict(kind="beads", main=gd(0.5, 0.35, 0.2), accent="FFB030")),
 }
 BUILDERS = {"helmet": helmet, "shield": shield, "boots": boots, "bracelet": bracelet, "medal": medal}
 
