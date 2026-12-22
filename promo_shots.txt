@@ -1,0 +1,225 @@
+# Scénář propagačních snímků (Fuanoh.exe -featuretest <složka> -promo Tools/promo_shots.txt). Příkazy: GameBootstrapPromo.cs.
+# Povolání: 0 válečník, 1 šaman, 2 ninja, 3 cromer. Výbava: zbraň zbroj helma štít boty náramek (id:+), "-" = nic.
+# Jiskry zbroje začínají na +4, proto mají hrdinové zbroj +3 a zbraň +6.
+
+# 00 – obálka na itch (výřez 1,26 : 1 ze středu)
+map 0
+at 0 44
+human w 0 0 0.75 48.4 6 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human s 1 1 -0.75 48.6 -4 - heaven_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+human n 2 1 2.0 47.3 -8 - dragon_dagger:6 lion_plate:3 - - steel_shoes:0 silver_bracelet:0
+human c 3 0 -2.1 47.3 14 - justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+cam 0 54.2 1.0 0 46 1.95 42
+wait 2.5
+snap 00_cover
+
+# 01 – čtyři hrdinové před branou Reeky
+map 0
+at 0 44
+human w 0 0 -0.9 47.4 10 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human s 1 1 0.9 48.1 -6 - heaven_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+human n 2 1 -2.7 48.3 18 - dragon_dagger:6 lion_plate:3 - - steel_shoes:0 silver_bracelet:0
+human c 3 0 2.6 47.5 -20 - justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+cam -0.2 53.4 1.0 0 46 1.55 42
+wait 2.5
+snap 01_heroes_a
+cam -3.4 52.2 0.8 0.4 46.4 1.6 46
+wait 0.5
+snap 01_heroes_b
+
+# 02 – boj se smečkou
+map 0
+at -2 84
+human w 0 0 -2 84 60 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human s 1 1 -4.4 84.9 80 - heaven_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+mob a alpha_wolf 0.4 85 240
+mob b wolf -1.4 87 195
+mob c blue_wolf 0.6 82.4 305
+mob d wolf 3.8 86.4 245
+cam -5.2 80.2 1.5 -0.9 85 0.95 50
+wait 1.5
+attack b 0 1
+attack a 0 1
+attack c 0 1.1
+move d 1
+skill w ThreeWayCut 0.9
+skill s ShootingDragon 0.9
+wait 0.4
+wait 1.5
+cam 0.6 89.6 1.35 -1.6 84 1.0 48
+attack w 0 0.7
+attack a 0 1
+attack c 0 1
+skill s FlyingTalisman 0.7
+wait 0.3
+snap 02_wolves_b
+
+# 03 – kámen Fuanoh
+map 0
+at -90 72
+mob m metin_battle -90 78 180
+human n 2 1 -92.6 75.6 55 - dragon_dagger:6 lion_plate:3 - - steel_shoes:0 silver_bracelet:0
+human c 3 0 -87.4 74.6 -38 - justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+cam -91.4 69.6 0.8 -89.8 77.4 2.5 52
+wait 1.5
+skill c DragonSwirl 0.8
+skill n RollingDagger 0.8
+wait 0.3
+snap 03_stone_a
+
+# 04 – jízda krajinou
+map 0
+at 6 96
+human r1 0 0 5 98 186 1 dragon_sword:6 dragon_plate:3 - - steel_shoes silver_bracelet
+human r2 2 1 8.2 101 190 3 dragon_dagger:6 lion_plate:3 - - steel_shoes silver_bracelet
+human r3 1 1 2.6 102.4 184 4 heaven_fan:6 dragon_plate:3 - - steel_shoes silver_bracelet
+move r1 1
+move r2 1
+move r3 1
+cam 10.4 93.4 1.3 5.4 99.6 1.7 44
+wait 1.8
+snap 04_riders_a
+wait 0.15
+snap 04_riders_b
+
+# 05 – Soden
+map 1
+at 0 -26
+cam -24 -26 11 2 4 4 48
+wait 2
+snap 05_soden_a
+
+# 06 – přístav Kaleth
+map 6
+at 22 -84
+cam 44 -140 14 -6 -44 1 46
+wait 2
+snap 06_kaleth_b
+cam 14 -14 7 -4 -44 3 55
+wait 0.4
+snap 06_kaleth_c
+at 0 176
+mob b boss_sand_colossus 0 186 190
+human w 0 0 -4.6 178.6 32 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human s 1 1 4.4 175.6 -24 - heaven_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+human n 2 1 -1.8 176.2 10 - dragon_dagger:6 lion_plate:3 - - steel_shoes:0 silver_bracelet:0
+cam 0.6 169.8 0.9 0 184.6 4.4 56
+wait 1.5
+attack b 2 1.4
+skill s SummonLightning 0.9
+skill w SwordSpin 0.8
+wait 0.45
+snap 06_kaleth_boss
+
+# 07 – Údolí orků: Gorthak
+map 3
+at 118 108
+mob g boss_orc_warlord 128 118 222
+mob o1 orc_berserker 123.6 121.6 200
+mob o2 orc_shaman 132.6 114.4 250
+human w 0 0 123.4 116 62 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human c 3 0 128.4 112.2 5 - justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+cam 121.4 110.2 1.0 127.4 117.4 2.1 50
+wait 1.5
+attack g 2 1.3
+attack o1 0 1
+skill c DragonSwirl 0.8
+skill w ThreeWayCut 0.9
+wait 0.4
+snap 07_gorthak_a
+clear
+at 0 -60
+cam -24 -44 1.8 1 6 11 48
+wait 1.5
+snap 07_temple
+
+# 08 – Nevreth: Morvak
+map 2
+at -20 16
+mob b boss_nevreth -20 24 200
+mob x nev_warden -16.8 25.4 205
+human n 2 1 -22.4 21.8 48 - dragon_dagger:6 lion_plate:3 - - steel_shoes:0 silver_bracelet:0
+human s 1 1 -17.6 19.4 -28 - heaven_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+cam -21.4 15.4 1.0 -19.9 23.4 1.7 50
+wait 1.5
+attack b 0 1
+skill s ShootingDragon 0.9
+attack n 0 0.6
+wait 0.36
+snap 08_nevreth_a
+clear
+at 0 -97
+mob w1 nev_shade_wolf -1.2 -92.4 172
+mob w2 nev_shade_wolf 1.3 -90 192
+mob x nev_warden 0.2 -86 180
+human w 0 0 0.9 -97 -14 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human s 1 1 -1.7 -98.4 8 - phoenix_fan:6 dragon_plate:3 - - steel_shoes:0 silver_bracelet:0
+cam -0.5 -102.2 1.5 0 -90 1.4 50
+wait 1.5
+attack w1 0 1
+attack w 0 0.7
+skill s DragonRoar 0.7
+wait 0.32
+snap 08_nevreth_b
+
+# 09 – Doly: Hrudar u pece
+map 5
+at 88 14
+mob b boss_mine 88 20 215
+human w 0 0 85.6 17.4 42 - dragon_sword:6 dragon_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+human c 3 0 89.6 16 -18 - justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+cam 84.6 12.4 1.1 88.2 19.6 1.8 52
+wait 1.5
+attack b 2 1.3
+attack w 0 0.7
+skill c FlameStrike 0.8
+wait 0.42
+snap 09_mine_b
+
+# 10 – Zapečetěný chrám: Kharzul
+map 4
+at 0 150
+mob b boss_temple 0 162 186
+human w 0 0 -3 156.6 32 - seal_sword:6 seal_plate:3 - temple_shield:3 rune_shoes silver_bracelet
+human s 1 1 3.3 155.2 -26 - seal_bell:6 seal_plate:3 - - rune_shoes silver_bracelet
+human n 2 1 0.9 154.2 -4 - dragon_dagger:6 obsidian_plate:3 - - rune_shoes silver_bracelet
+cam -0.8 148.4 0.9 0.2 161 3.5 52
+wait 1.5
+attack b 2 1.4
+skill s LightningThrow 0.9
+attack w 0 0.7
+wait 0.4
+snap 10_kharzul_a
+
+# 11 – s rozhraním: boj, inventář, dovednosti
+map 0
+at -3 84 60
+hero 0 0 32 Kael full_moon_sword:6 lion_plate:3 - lion_shield:3 steel_shoes:0 silver_bracelet:0
+bag red_potion_s:120 blue_potion_s:85 red_potion_l:40 green_potion_m:12 blessing_scroll:4 enchant_item:6 skill_book:3 precious_gem:2
+skills 1 8
+chase 3.7 2.3 -1.6 -0.3 0.95 1.2 52
+mobs 1
+gui 1
+fight tiger 2.2
+mob a tiger 2.2 88.6 220
+mob b tiger 5.4 84.2 265
+wait 1.1
+attack a 0 1
+wait 0.3
+snap 11_ui_fight_a
+wait 0.35
+snap 11_ui_fight_b
+use SwordSpin
+wait 0.35
+snap 11_ui_fight_c
+mobs 0
+clear
+at 0 -10 0
+hero 3 0 46 Kael justice_sword:6 obsidian_plate:3 - - rune_shoes:0 silver_bracelet:0
+bag red_potion_s:120 blue_potion_s:85 red_potion_l:40 green_potion_m:12 purple_potion_m:8 blessing_scroll:4 enchant_item:6 reinforce_item:3 skill_book:3 precious_gem:2 ancient_rune:1 seal_sword:1:4 dragon_plate:1:6 rune_helmet:1:3 temple_shield:1:5 storm_bow:1:7 mat_black_ore:32 dungeon_coin:140 pickaxe:1 town_scroll:9
+skills 1 10
+chase -1.2 2.2 4.2 0.3 1.15 0 50
+gui 1
+open all
+wait 1
+snap 11_ui_windows
