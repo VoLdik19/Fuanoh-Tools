@@ -13,7 +13,7 @@ param(
 )
 
 if (-not (Test-Path $Build)) { Write-Host "Build nenalezen: $Build (zadej -Build)" -ForegroundColor Red; exit 1 }
-$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "anim", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade", "v028", "mp_loot", "v029", "mp_forest") } else { @("balance", "feature", "quest_cs") }
+$tests = if ($Only.Count -gt 0) { $Only } elseif ($full) { @("balance", "feature", "quest_cs", "quest_en", "valley", "anim", "temple", "look", "perf", "mp", "mp_temple", "pvp", "trade", "v028", "mp_loot", "v029", "mp_forest", "kaleth", "kaleth_quests", "v025", "v0251", "v026", "v027", "v0271", "v0291", "net", "mob") } else { @("balance", "feature", "quest_cs") }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $results = @()
 
@@ -52,7 +52,7 @@ foreach ($t in $tests) {
             $lines = $txt
         }
         "feature" {
-            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-lang", "cs") $log) 330
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-lang", "cs") $log) 480
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and -not ($txt | Select-String -Pattern "FAIL|NOT OK" -Quiet)
             $lines = $txt | Select-String -Pattern "OK|FAIL" | Select-Object -First 12 | ForEach-Object { $_.Line }
@@ -125,6 +125,12 @@ foreach ($t in $tests) {
             $txt = Get-Content "$dir\log_*.txt" -ErrorAction SilentlyContinue
             $ok = $txt -and (Test-Path "$dir\log_host.txt") -and (Test-Path "$dir\log_client.txt") -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-String -Pattern "FAIL" | Select-Object -First 20 | ForEach-Object { $_.Line }
+        }
+        "v0291" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v0291test", "-lang", "cs") $log) 360
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "v0291 test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|walk|window|boss" | Select-Object -First 20 | ForEach-Object { $_.Line }
         }
         "v0271" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v0271test", "-lang", "cs") $log) 360

@@ -10,6 +10,7 @@ Souřadnice: Z nahoru, kůň kouká do -Y. Sedlo nahoře ~1,6 m (jezdec sedí ja
 """
 import bpy, bmesh, math, os, sys
 from mathutils import Vector as V
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -118,6 +119,9 @@ def coat_shade(bm, P, belly=-0.55, blaze_zone=None, dorsal=True):
             f.material_index = spot
 
 
+STIRRUP = 0.13   # třmen pod osou trupu
+
+
 # ---------------------------------------------------------------- díly
 def build(P):
     sp = body_sp(P)
@@ -170,18 +174,35 @@ def build(P):
         for y in (-0.255, 0.19):   # kovové kování na hrušce a oblouku
             ellipsoid(bm, arc(sp, y, 0, 0.12, 0.1 if y > 0 else 0.06), (0.022, 0.012, 0.022), C(metal), 8, 5, sm=True)
         # --- podbřišník, poprsní řemen, třmeny
-        g = [(arc(sp, -0.12, a * math.pi / 8, 0.03), 0.014, 0.014) for a in range(-7, 8)]
+        g = [(arc(sp, -0.12, a * math.pi / 8, 0.03), 0.014, 0.014) for a in range(-8, 9)]
         tube(bm, g, 5, C(mix(leather, 0.8)), sm=True)
-        brest = [arc(sp, -0.3, -1.25, 0.03)] + [arc(sp, -0.62, a, 0.035) for a in (-1.6, -2.2, -2.6, math.pi, 2.6, 2.2, 1.6)] + [arc(sp, -0.3, 1.25, 0.03)]
-        tube(bm, [(p, 0.016, 0.016) for p in brest], 5, C(leather), sm=True)
-        ellipsoid(bm, arc(sp, -0.66, math.pi, 0.05) + V((0, -0.02, 0.03)), (0.035, 0.015, 0.035), C(metal), 10, 6, sm=True)
+        # poprsní řemen těsně po povrchu hrudi a plecí (paprsky zvenku na trup s krkem) – dřív se zanořoval do krku a lámal
+        tmp = bmesh.new()
+        tube(tmp, sp, 20, 0)
+        for s in (-1, 1):
+            ellipsoid(tmp, (s * 0.19 * bw, -0.42, ZC + 0.02), (0.13 * bw, 0.2, 0.24), 0, 14, 9)
+        neck(tmp)
+        tree = BVHTree.FromBMesh(tmp)
+        brest = []
+        for k in range(-13, 14):
+            a = k * math.radians(7.2)
+            d = V((math.sin(a), -math.cos(a), 0))
+            o = V((0, -0.3, ZC + 0.02 + 0.07 * (abs(k) / 13) ** 2))
+            hit = tree.ray_cast(o + d * 2, -d)[0]
+            brest.append(hit + d * 0.008)
+        front = brest[13].copy()
+        tmp.free()
+        brest = [arc(sp, -0.27, -1.2, 0.02)] + brest + [arc(sp, -0.27, 1.2, 0.02)]
+        tube(bm, [(p, 0.016, 0.016) for p in brest], 6, C(leather), sm=True)
+        ellipsoid(bm, front + V((0, -0.01, 0)), (0.035, 0.015, 0.035), C(metal), 10, 6, sm=True)
         for s in (-1, 1):
             a0 = arc(sp, -0.06, s * 0.95, 0.06)
-            foot = V((s * (0.3 * bw + 0.06), -0.06, ZC - 0.42))
-            tube(bm, [(a0, 0.012, 0.012), (a0.lerp(foot, 0.5) + V((s * 0.03, 0, 0)), 0.012, 0.012), (foot + V((0, 0, 0.03)), 0.012, 0.012)], 4, C(leather), sm=True)
-            loop = [foot + V((s * 0.0, math.sin(k / 10 * 2 * math.pi) * 0.05, -0.03 - 0.03 * (1 - math.cos(k / 10 * 2 * math.pi)))) for k in range(11)]
+            foot = V((s * (0.3 * bw + 0.1), -0.06, ZC - STIRRUP))   # výška chodidla jezdce (v0.29.1)
+            tube(bm, [(a0, 0.012, 0.012), (a0.lerp(foot, 0.5) + V((s * 0.03, 0, 0)), 0.012, 0.012), (foot + V((0, 0, 0.045)), 0.012, 0.012)], 4, C(leather), sm=True)
+            # třmen visí přímo na řemeni (dřív byla mezi nimi mezera 6 cm)
+            loop = [foot + V((math.sin(k / 10 * 2 * math.pi) * 0.06, 0, 0.05 - 0.065 * (1 - math.cos(k / 10 * 2 * math.pi)))) for k in range(11)]
             tube(bm, [(p, 0.008, 0.008) for p in loop], 5, C(metal), sm=True)
-            ellipsoid(bm, foot + V((0, 0, -0.09)), (0.03, 0.055, 0.008), C(metal), 8, 4, sm=True)
+            ellipsoid(bm, foot + V((0, 0, -0.08)), (0.05, 0.03, 0.009), C(metal), 8, 4, sm=True)
         if P.get("bags"):   # brašny za sedlem a srolovaná deka
             for s in (-1, 1):
                 p = arc(sp, 0.32, s * 1.15, 0.08)
@@ -192,13 +213,10 @@ def build(P):
             tube(bm, [(r0 + V((-0.3 * bw, 0, 0)), 0.065, 0.065), (r0 + V((0.3 * bw, 0, 0)), 0.065, 0.065)], 12, C(mix(cloth, 0.8)), sm=True, ref=V((0, 1, 0)))
             for x in (-0.18, 0.18):
                 tube(bm, [(r0 + V((x * bw, 0, 0)), 0.07, 0.07), (r0 + V((x * bw + 0.02, 0, 0)), 0.07, 0.07)], 12, C(leather), sm=True, ref=V((0, 1, 0)))
-        if P.get("armor"):   # hrudní plát se zlatým lemem a nýty
-            c0 = arc(sp, -0.62, math.pi, 0.02)
-            ellipsoid(bm, c0 + V((0, -0.02, 0.04)), (0.27 * bw, 0.08, 0.22), C(metal), 18, 10, sm=True)
-            tube(bm, [(c0 + V((math.sin(a) * 0.27 * bw, -0.06, 0.04 + math.cos(a) * 0.22)), 0.012, 0.012) for a in [k * math.pi / 8 - math.pi / 2 for k in range(9)]], 5, C(trim), sm=True)
-            for k in range(5):
-                a = (k - 2) * 0.35
-                ellipsoid(bm, c0 + V((math.sin(a) * 0.18, -0.085, 0.08 + math.cos(a) * 0.06)), (0.014, 0.01, 0.014), C(trim), 6, 4, sm=True)
+        if P.get("armor"):   # hladký hrudní plát pod poprsním řemenem (v0.29.1: bez lemu, který trčel do stran)
+            ellipsoid(bm, front + V((0, 0.05, -0.1)), (0.25 * bw, 0.085, 0.17), C(metal), 22, 12, sm=True)
+            for x in (-0.12, 0, 0.12):
+                ellipsoid(bm, front + V((x, -0.032 + abs(x) * 0.1, -0.11)), (0.014, 0.01, 0.014), C(trim), 8, 5, sm=True)
 
     def neck(bm):
         d = N - W0
@@ -232,7 +250,7 @@ def build(P):
         for s in (-1, 1):
             bit = HX(N + V((s * 0.078, -0.45, -0.29)))
             hand = arc(sp, -0.3, s * 0.35, 0.09, 0.07)
-            tube(bm, [(bit, 0.009, 0.009), (HX(N + V((s * 0.1, -0.22, -0.4))), 0.009, 0.009), (N.lerp(W0, 0.5) + V((s * 0.13 * bw, 0.0, -0.02)), 0.009, 0.009), (W0 + V((s * 0.17 * bw, -0.12, 0.1)), 0.009, 0.009), (hand, 0.009, 0.009)], 4, C(leather), sm=True)
+            tube(bm, [(bit, 0.009, 0.009), (W0 + V((s * 0.13, -0.52, 0.17)), 0.009, 0.009), (W0 + V((s * (0.17 * bw + 0.015), -0.2, 0.14)), 0.009, 0.009), (W0 + V((s * (0.17 * bw + 0.02), 0.02, 0.2)), 0.009, 0.009), (hand, 0.009, 0.009)], 4, C(leather), sm=True)
 
     def head(bm):
         dish = -0.025 if desert else 0.0
