@@ -1,4 +1,4 @@
-"""Zbraně Fuanoh – 40 low-poly modelů (meče, vějíře, zvonky, dýky, luky) + ikony do inventáře, Blender 5.3.
+"""Zbraně Fuanoh – low-poly modelů (meče, vějíře, zvonky, dýky, luky) + ikony do inventáře, Blender 5.3.
 
 Spuštění (na pozadí):
     blender -b -P Tools/blender/fuanoh_weapons.py -- [--only dragon_sword] [--sheet]
@@ -563,6 +563,36 @@ WEAPONS = {
     "obsidian_bow": ("bow", 2, dict(wood=gd(0.28, 0.24, 0.3), recurve=0.07, tips="FF3A2A", tips_glow=True, bands="1A1418", grip="6A1A2A")),
     "seal_bow": ("bow", 2, dict(wood=gd(0.85, 0.82, 0.9), recurve=0.08, depth=0.18, bands="6A1A2A", gem="FF3A5A", grip="2A0A10", tips="C8A050", len=1.1)),
 }
+# v0.28.0 – legendární zbraně od kováře: 3 stupně téže zbraně (větší, víc zlata a svítících run)
+LEGEND = {
+    # Úsvit (válečník) – široká zlatobílá čepel se sluncem v záštitě
+    "legend_sword_1": ("sword", 2, dict(blade="C9BFA6", kind="broad", w=0.052, len=0.98, guard_kind="crescent", guard_w=0.26, guard="8A6A30", pommel="8A6A30", wrap="5A1F14", gem="FFB040")),
+    "legend_sword_2": ("sword", 2, dict(blade="E6D9B4", kind="broad", w=0.058, len=1.06, guard_kind="wings", guard_w=0.38, guard="C8963A", pommel="C8963A", wrap="7A1F14", gem="FFB040",
+                                        fuller="FFC860", fuller_glow=True, pommel_kind="spike")),
+    "legend_sword_3": ("sword", 2, dict(blade="FFF3CF", kind="broad", w=0.066, len=1.16, guard_kind="wings", guard_w=0.48, guard="F0C050", pommel="F0C050", wrap="9A2414", gem="FFE080",
+                                        fuller="FFD060", fuller_glow=True, pommel_kind="dragon", moon="FFD060")),
+    # Popelavá přísaha (cromer) – vlnitá tmavá čepel s fialovým žárem
+    "legend_blade_1": ("sword", 2, dict(blade="4A4450", kind="flame", w=0.044, len=1.0, guard_kind="horns", guard_w=0.28, guard="2A2430", pommel="2A2430", wrap="1A1020", gem="A050FF")),
+    "legend_blade_2": ("sword", 2, dict(blade="3E3548", kind="flame", w=0.05, len=1.08, guard_kind="horns", guard_w=0.36, guard="5A4A6A", pommel="5A4A6A", wrap="1A1020", gem="B060FF",
+                                        fuller="A050FF", fuller_glow=True, pommel_kind="spike")),
+    "legend_blade_3": ("sword", 2, dict(blade="2C2436", kind="flame", w=0.058, len=1.18, guard_kind="horns", guard_w=0.46, guard="C8A0F0", pommel="C8A0F0", wrap="2A1040", gem="E0A0FF",
+                                        fuller="C070FF", fuller_glow=True, pommel_kind="dragon", moon="B060FF")),
+    # Půlnoční ostny (ninja, dýky)
+    "legend_dagger_1": ("dagger", 1, dict(blade="8FA3B5", kind="jagged", len=0.34, w=0.034, guard="2A3A48", pommel="2A3A48", wrap="10161C", gem="50E0C0")),
+    "legend_dagger_2": ("dagger", 1, dict(blade="A8C4D0", kind="jagged", len=0.38, w=0.038, guard_kind="horns", guard_w=0.15, guard="3A6A70", pommel="3A6A70", wrap="10161C", gem="50E0C0",
+                                          fuller="50E0C0", fuller_glow=True)),
+    "legend_dagger_3": ("dagger", 1, dict(blade="D0F0F0", kind="jagged", len=0.43, w=0.043, guard_kind="crescent", guard_w=0.2, guard="70C8B8", pommel="70C8B8", wrap="0A2024", gem="A0FFE8",
+                                          fuller="70FFE0", fuller_glow=True, fangs="E8FFF8", pommel_kind="spike")),
+    # Šeptající luk (ninja, luk)
+    "legend_bow_1": ("bow", 2, dict(wood="5A6A5A", recurve=0.05, depth=0.16, len=1.0, tips="A8B8A0", grip="1A2A20", gem="60E090")),
+    "legend_bow_2": ("bow", 2, dict(wood="4A7A62", recurve=0.07, depth=0.18, len=1.06, tips="C8E0B0", grip="1A2A20", gem="60E090", bands="60E090", bands_glow=True)),
+    "legend_bow_3": ("bow", 2, dict(wood="3A9A78", recurve=0.09, depth=0.2, len=1.14, tips="B0FFD0", tips_glow=True, grip="102A20", gem="B0FFD0", bands="80FFB8", bands_glow=True, wings="D8F0D0")),
+    # Hlas bouře (šaman, vějíř)
+    "legend_fan_1": ("fan", 1, dict(membrane="4A6A9A", rib="22283A", r=0.35, tips="22283A", symbol="A0D0FF", symbol_glow=True, tassel="A0D0FF")),
+    "legend_fan_2": ("fan", 1, dict(membrane="3A62B0", rib="1A2038", r=0.38, ribs=11, rim="80C0FF", rim_glow=True, symbol="C0E0FF", symbol_glow=True, cloud="C8D8F0", tassel="80C0FF")),
+    "legend_fan_3": ("fan", 1, dict(membrane="2E50C8", rib="F0D080", r=0.41, ribs=11, spread=78, rim="A0E0FF", rim_glow=True, flames="80D0FF", symbol="FFFFFF", symbol_glow=True, cloud="E8F4FF", tassel="F0D080")),
+}
+WEAPONS.update(LEGEND)
 BUILDERS = {"sword": sword, "dagger": dagger, "fan": fan, "bell": bell, "bow": bow}
 
 
