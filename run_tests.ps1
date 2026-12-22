@@ -94,6 +94,12 @@ foreach ($t in $tests) {
             $ok = $txt -and ($txt | Select-String -Pattern "v025 test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
             $lines = $txt | Select-String -Pattern "FAIL|Weapon|Metin|Focus|life" | Select-Object -First 12 | ForEach-Object { $_.Line }
         }
+        "v0271" {
+            $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v0271test", "-lang", "cs") $log) 360
+            $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue
+            $ok = $txt -and ($txt | Select-String -Pattern "v0271 test done" -Quiet) -and -not ($txt | Select-String -Pattern "FAIL" -CaseSensitive -Quiet)
+            $lines = $txt | Select-String -Pattern "FAIL|Path|reached|Follow" | Select-Object -First 20 | ForEach-Object { $_.Line }
+        }
         "v027" {
             $timedOut = Wait-Game @(Start-Game @("-featuretest", "`"$dir`"", "-v027test", "-lang", "cs") $log) 360
             $txt = Get-Content "$dir\log.txt" -ErrorAction SilentlyContinue

@@ -105,19 +105,14 @@ def anvil(strength=1.0):
     return s * strength
 
 @amb
-def forge():     # kovárna: hučení výhně, praskání uhlíků, údery kladiva do kovadliny, měch
+def forge():     # kovárna: hučení výhně, praskání uhlíků, měch
     L = 12; d = L + XF
     roar = lp(noise(d), 160, 2) * 1.4 * smooth_rand(d, 0.5, 0.7, 1.0)
     out = roar
     for _ in range(int(d * 9)):   # uhlíky
         c = hp(noise(0.012), 1800) * np.exp(-t_(0.012) / 0.002) * rng.uniform(0.05, 0.35)
         place(out, c, rng.uniform(0, d))
-    s = 0.4
-    while s < L - 1.2:   # série úderů 3–5, pak pauza
-        for k in range(rng.integers(3, 6)):
-            place(out, echo(anvil(rng.uniform(0.6, 1.0)), [(0.045, 0.3), (0.09, 0.15)], 6000) * 0.45, s)
-            s += rng.uniform(0.42, 0.55)
-        s += rng.uniform(1.4, 2.6)
+    # v0.27.1: údery kladiva už ve smyčce nejsou – hraje je kovář sám přesně při dopadu (SFX/anvil.wav)
     b = n_(1.6); g = np.hanning(b)   # měch
     place(out, bp(noise(1.6), 200, 700) * g * 0.6, L * 0.62)
     return loop(out, L)

@@ -312,6 +312,14 @@ def ui_close():      # zavření okna: měkké šustnutí dolů
 def banner():        # velký nápis (level, dovednost, kapitola): zvonivý akord
     d = 1.2
     return reverb(mix(bell(523, 1.0, 0.7) * 0.4, at(bell(659, 0.9, 0.6) * 0.35, 0.08), at(bell(784, 0.8, 0.6) * 0.35, 0.16), at(bell(1047, 0.7, 0.5) * 0.3, 0.24)), room=0.5, wet=0.35)
+@sfx
+def anvil():         # v0.27.1: úder kladiva do kovadliny – hraje přesně při dopadu kovářova kladiva (Village.cs)
+    d = 1.0; t = t_(d)
+    f = 1010.0
+    parts = [(1, 1.0, 0.32), (2.71, 0.6, 0.2), (4.16, 0.45, 0.14), (5.93, 0.3, 0.09), (8.1, 0.18, 0.05)]
+    ring = sum(a * np.sin(2 * np.pi * f * m * t) * np.exp(-t / dec) for m, a, dec in parts)
+    hit = mix(hp(noise(0.03), 1500) * np.exp(-t_(0.03) / 0.006) * 1.5, tone(180, 0.08) * np.exp(-t_(0.08) / 0.015) * 0.5)
+    return reverb(mix(ring * 0.7, hit), room=0.2, wet=0.2)
 
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
